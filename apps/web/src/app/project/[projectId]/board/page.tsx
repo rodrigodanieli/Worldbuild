@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { evaluateProjectAccess } from "@/lib/permissions";
 import { WhiteboardClientContainer } from "@/components/whiteboard/WhiteboardClientContainer";
 
 interface ProjectBoardPageProps {
@@ -38,14 +39,10 @@ export default async function ProjectBoardPage({
     notFound();
   }
 
-  // Permissão de acesso
-  const isMember =
-    project.ownerId === currentUser.id ||
-    project.shares.some(
-      (s) => s.sharedWithEmail === currentUser.email || s.sharedWithUserId === currentUser.id
-    );
+  // Permissão de acesso e escopo granular de boards
+  const access = evaluateProjectAccess(currentUser, project);
 
-  if (!isMember) {
+  if (!access.hasAccess || !access.allowedSections.includes("board")) {
     redirect("/");
   }
 
@@ -55,8 +52,8 @@ export default async function ProjectBoardPage({
     orderBy: { createdAt: "asc" },
   });
 
-  // Se ainda não existir nenhum board, migra/cria o board inicial padrão
-  if (boards.length === 0) {
+  // Se ainda não existir nenhum board e o usuário puder editar, migra/cria o board inicial padrão
+  if (boards.length === 0 && access.canEdit) {
     let initialData = '{"nodes":[],"edges":[]}';
     if (project.whiteboardData) {
       try {
@@ -77,6 +74,15 @@ export default async function ProjectBoardPage({
     });
 
     boards = [defaultBoard];
+  }
+
+  // Filtra apenas os boards permitidos caso seja convidado com escopo restrito
+  if (access.allowedBoardIds) {
+    boards = boards.filter((b) => access.allowedBoardIds!.includes(b.id));
+  }
+
+  if (boards.length === 0) {
+    redirect("/");
   }
 
   // Determina o board ativo

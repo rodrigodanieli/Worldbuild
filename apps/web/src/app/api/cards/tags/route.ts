@@ -39,6 +39,7 @@ export async function GET(request: Request) {
             worldId,
             name: def.name,
             color: def.color,
+            templateFields: "[]",
           },
         }).catch(() => {});
       }

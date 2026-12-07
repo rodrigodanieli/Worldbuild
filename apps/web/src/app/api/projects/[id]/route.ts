@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { isPlatformAdmin } from "@/lib/permissions";
 
 interface RouteProps {
   params: Promise<{ id: string }>;
@@ -22,8 +23,8 @@ export async function PUT(request: Request, { params }: RouteProps) {
       return NextResponse.json({ error: "Projeto não encontrado" }, { status: 404 });
     }
 
-    if (project.ownerId !== currentUser.id) {
-      return NextResponse.json({ error: "Apenas o proprietário pode editar as configurações do projeto" }, { status: 403 });
+    if (project.ownerId !== currentUser.id && !isPlatformAdmin(currentUser)) {
+      return NextResponse.json({ error: "Apenas o proprietário ou administrador pode editar as configurações do projeto" }, { status: 403 });
     }
 
     const { name, coverImage, description } = await request.json();
@@ -60,8 +61,8 @@ export async function DELETE(request: Request, { params }: RouteProps) {
       return NextResponse.json({ error: "Projeto não encontrado" }, { status: 404 });
     }
 
-    if (project.ownerId !== currentUser.id) {
-      return NextResponse.json({ error: "Apenas o proprietário pode excluir o projeto" }, { status: 403 });
+    if (project.ownerId !== currentUser.id && !isPlatformAdmin(currentUser)) {
+      return NextResponse.json({ error: "Apenas o proprietário ou administrador pode excluir o projeto" }, { status: 403 });
     }
 
     await prisma.world.delete({

@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { evaluateProjectAccess } from "@/lib/permissions";
 import { ProjectHeader } from "@/components/layout/ProjectHeader";
 import { CleanPageView } from "@/components/wiki/CleanPageView";
 import { WikiClientContainer } from "@/components/wiki/WikiClientContainer";
@@ -42,12 +43,9 @@ export default async function ScopedWikiPage({ params }: ScopedWikiPageProps): P
     notFound();
   }
 
-  const isOwner = project.ownerId === currentUser.id;
-  const projectShare = project.shares.find(
-    (s) => s.sharedWithEmail === currentUser.email || s.sharedWithUserId === currentUser.id
-  );
+  const access = evaluateProjectAccess(currentUser, project);
 
-  if (!isOwner && !projectShare) {
+  if (!access.hasAccess || !access.allowedSections.includes("wiki")) {
     notFound();
   }
 
@@ -67,8 +65,20 @@ export default async function ScopedWikiPage({ params }: ScopedWikiPageProps): P
     notFound();
   }
 
-  // Se o usuário tiver papel apenas de visualizador (viewer), exibe o modo limpo de leitura
-  if (!isOwner && projectShare?.role === "viewer") {
+  // Verifica restrição granular por páginas da wiki (se definida para o convidado)
+  if (access.allowedPageIds && !access.allowedPageIds.includes(page.id)) {
+    const firstAllowedId = access.allowedPageIds[0];
+    if (firstAllowedId && firstAllowedId !== page.id) {
+      redirect(`/project/${projectId}/wiki/${firstAllowedId}`);
+    }
+    notFound();
+  }
+
+  // Se o usuário tiver papel apenas de visualizador / guest, exibe o modo limpo de leitura
+  if (!access.canEdit) {
+    if (page.isSecret) {
+      notFound();
+    }
     let properties = {};
     let tags: string[] = [];
     try {
@@ -91,7 +101,11 @@ export default async function ScopedWikiPage({ params }: ScopedWikiPageProps): P
 
   // Lista de páginas visíveis
   const visiblePages: WikiPageItem[] = project.pages
-    .filter((p) => isOwner || !p.isSecret)
+    .filter(
+      (p) =>
+        (access.canManageProject || !p.isSecret) &&
+        (!access.allowedPageIds || access.allowedPageIds.includes(p.id))
+    )
     .map((p) => ({
       id: p.id,
       title: p.title,
@@ -114,7 +128,7 @@ export default async function ScopedWikiPage({ params }: ScopedWikiPageProps): P
         projectName={project.name}
         initialPages={visiblePages}
         cards={project.cards
-          .filter((c) => isOwner || !c.isSecret)
+          .filter((c) => access.canManageProject || !c.isSecret)
           .map((c) => ({ id: c.id, title: c.title, category: c.category || "Personagem / NPC" }))}
         page={{
           id: page.id,
@@ -129,7 +143,7 @@ export default async function ScopedWikiPage({ params }: ScopedWikiPageProps): P
           owner: page.owner,
           template: page.template,
         }}
-        isOwner={isOwner}
+        isOwner={access.canEdit}
       />
     </div>
   );

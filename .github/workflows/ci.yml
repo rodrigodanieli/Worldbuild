@@ -1,0 +1,70 @@
+name: WorldBuild CI & Database Migration Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-migrations-and-build:
+    name: Validar Migrações MySQL, Tipagem & Build Next.js
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_password
+          MYSQL_DATABASE: worldbuild_ci
+          MYSQL_USER: worldbuild_ci
+          MYSQL_PASSWORD: worldbuild_ci_pass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u worldbuild_ci -pworldbuild_ci_pass"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+
+    env:
+      DATABASE_URL: "mysql://worldbuild_ci:worldbuild_ci_pass@127.0.0.1:3306/worldbuild_ci"
+      SESSION_SECRET: "ci-validation-hmac-secret-key-at-least-32-chars"
+      NODE_ENV: "production"
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm 10
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Instalar dependências do monorepo
+        run: pnpm install --frozen-lockfile
+
+      - name: Validar Schema Prisma
+        run: pnpm --filter @worldbuild/database exec prisma validate
+
+      - name: Gerar Prisma Client
+        run: pnpm db:generate
+
+      - name: Testar Pipeline Seguro de Migração (safe-migrate -> MySQL 8)
+        run: pnpm db:deploy
+
+      - name: Testar Re-execução Idempotente de Migração (Zero Downtime / Sem Perda)
+        run: pnpm db:deploy
+
+      - name: Compilar Pacotes & Aplicação Next.js (@worldbuild/web)
+        run: pnpm build

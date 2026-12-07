@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
-import fs from "fs/promises";
-import path from "path";
+import { removeUploadedFileFromDisk } from "@/lib/storage";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -64,13 +63,8 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Sem permissão para excluir esta mídia" }, { status: 403 });
     }
 
-    // Remove do disco
-    const filePath = path.join(process.cwd(), "public", "uploads", asset.filename);
-    try {
-      await fs.unlink(filePath);
-    } catch (e) {
-      // Ignora se o arquivo já tiver sido removido do disco
-    }
+    // Remove do disco persistente
+    await removeUploadedFileFromDisk(asset.filename);
 
     // Remove do banco de dados SQLite
     await prisma.cardAsset.delete({

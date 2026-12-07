@@ -15,6 +15,7 @@
     "build": "tsc --build",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:deploy": "node scripts/safe-migrate.mjs",
     "db:push": "prisma db push",
     "db:seed": "tsx src/seed.ts"
   },

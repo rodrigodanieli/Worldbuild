@@ -27,6 +27,8 @@ export interface ProjectHeaderProps {
     id: string;
     name: string;
     email: string;
+    role?: string;
+    avatarUrl?: string | null;
     settings?: Record<string, any>;
   };
 }
@@ -226,10 +228,18 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
           onClick={() => setProfileOpen(!profileOpen)}
           className="flex items-center gap-2.5 p-1 rounded-full hover:bg-slate-800/60 border border-slate-700/60 transition"
         >
-          {/* Avatar com Iniciais */}
-          <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 text-black font-extrabold text-xs flex items-center justify-center shadow-sm">
-            {userInitials}
-          </div>
+          {/* Avatar (Imagem ou Iniciais) */}
+          {user.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.name}
+              className="h-8 w-8 rounded-full object-cover border border-amber-500/40 shadow-sm"
+            />
+          ) : (
+            <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 text-black font-extrabold text-xs flex items-center justify-center shadow-sm">
+              {userInitials}
+            </div>
+          )}
 
           {/* Email e Seta */}
           <div className="text-left hidden md:block pr-1">
@@ -247,23 +257,38 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
         {profileOpen && (
           <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-700/80 bg-[#141721] p-2 shadow-2xl backdrop-blur-xl animate-in zoom-in-95 duration-150 z-50">
             {/* Cabeçalho do Dropdown */}
-            <div className="p-2.5 border-b border-slate-800 mb-1">
-              <div className="text-xs font-bold text-white">{user.name}</div>
-              <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+            <div className="p-2.5 border-b border-slate-800 mb-1 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white truncate">{user.name}</div>
+                <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+              </div>
+              <span
+                className={`shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                  user.role === "admin"
+                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                    : user.role === "guest"
+                    ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                    : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                }`}
+              >
+                {user.role === "admin" ? "Admin" : user.role === "guest" ? "Guest" : "Default"}
+              </span>
             </div>
 
             {/* Opções do Menu */}
             <div className="space-y-0.5">
-              <button
-                onClick={() => {
-                  setProfileOpen(false);
-                  alert("Configurações do Usuário (Tema e Preferências salvas na tabela UserSettings)");
-                }}
+              <Link
+                href="/settings"
+                onClick={() => setProfileOpen(false)}
                 className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition"
               >
                 <Settings className="h-4 w-4 text-amber-400" />
-                <span>Configurações / Settings</span>
-              </button>
+                <span>
+                  {user.role === "admin"
+                    ? "Configurações & Administração"
+                    : "Preferências da Conta"}
+                </span>
+              </Link>
 
               <button
                 onClick={toggleDarkMode}

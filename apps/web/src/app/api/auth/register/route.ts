@@ -1,9 +1,32 @@
 import { NextResponse } from "next/server";
 import { prisma, hashPassword } from "@worldbuild/database";
-import { cookies } from "next/headers";
+import { setSessionCookie } from "@/lib/auth";
+import { getSystemSetupState } from "@/lib/setup";
 
 export async function POST(request: Request) {
   try {
+    const setupState = await getSystemSetupState();
+
+    if (setupState.needsSetup) {
+      return NextResponse.json(
+        {
+          error: "Conclua primeiro o Setup Inicial do administrador em /setup.",
+          needsSetup: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!setupState.allowRegistration) {
+      return NextResponse.json(
+        {
+          error:
+            "O cadastro público de novas contas está desativado pelo administrador desta instância.",
+        },
+        { status: 403 }
+      );
+    }
+
     const { email, password, name } = await request.json();
 
     if (!email || !password || !name) {
@@ -13,8 +36,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (String(password).length < 8) {
+      return NextResponse.json(
+        { error: "A senha deve ter pelo menos 8 caracteres" },
+        { status: 400 }
+      );
+    }
+
+    const normalizedEmail = String(email).toLowerCase().trim();
+
     const existing = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: normalizedEmail },
     });
 
     if (existing) {
@@ -26,13 +58,14 @@ export async function POST(request: Request) {
 
     const newUser = await prisma.user.create({
       data: {
-        email: email.toLowerCase().trim(),
-        name: name.trim(),
-        passwordHash: hashPassword(password),
+        email: normalizedEmail,
+        name: String(name).trim(),
+        passwordHash: hashPassword(String(password)),
+        role: "user",
         settings: {
           create: {
             settings: JSON.stringify({
-              theme: "dark",
+              theme: setupState.defaultTheme || "dark",
               showDmSecrets: true,
               editorFontSize: "normal",
             }),
@@ -42,15 +75,7 @@ export async function POST(request: Request) {
       include: { settings: true },
     });
 
-    // Define cookie de sessão
-    const cookieStore = await cookies();
-    cookieStore.set("worldbuild_session", newUser.id, {
-      httpOnly: true,
-      secure: false, // Permite funcionamento em http://localhost
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30, // 30 dias
-      path: "/",
-    });
+    await setSessionCookie(newUser.id);
 
     return NextResponse.json(
       {
@@ -58,6 +83,7 @@ export async function POST(request: Request) {
           id: newUser.id,
           email: newUser.email,
           name: newUser.name,
+          role: newUser.role,
           settings: JSON.parse(newUser.settings!.settings),
         },
       },

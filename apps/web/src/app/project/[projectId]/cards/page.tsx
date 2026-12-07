@@ -50,7 +50,7 @@ export default async function ProjectCardsIndexPage({ params }: ProjectCardsInde
   let firstTagId = existingTags[0]?.id;
   if (existingTags.length === 0) {
     const t = await prisma.cardTag.create({
-      data: { worldId: project.id, name: "Personagem / NPC", color: "#f59e0b" },
+      data: { worldId: project.id, name: "Personagem / NPC", color: "#f59e0b", templateFields: "[]" },
     });
     firstTagId = t.id;
   }
@@ -64,6 +64,9 @@ export default async function ProjectCardsIndexPage({ params }: ProjectCardsInde
       category: "Personagem / NPC",
       tagId: firstTagId || null,
       contentMarkdown: `# Primeiro Card de Campanha\n\nBem-vindo ao sistema de **Cards da Campanha**!\n\nEste recurso permite organizar itens, personagens, monstros, locais e segredos de forma ágil.\n\nUse \`/\` para comandos rápidos ou \`@\` para conectar este card a Artigos da Wiki ou outros Cards.`,
+      contentJson: "{}",
+      properties: "{}",
+      customFields: "[]",
       tags: JSON.stringify(["inicio", "card"]),
     },
   });

@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
 import { prisma, verifyPassword } from "@worldbuild/database";
-import { cookies } from "next/headers";
+import { setSessionCookie } from "@/lib/auth";
+import { getSystemSetupState } from "@/lib/setup";
 
 export async function POST(request: Request) {
   try {
+    const setupState = await getSystemSetupState();
+    if (setupState.needsSetup) {
+      return NextResponse.json(
+        {
+          error: "O servidor ainda não foi inicializado. Acesse /setup para configurar o administrador.",
+          needsSetup: true,
+        },
+        { status: 403 }
+      );
+    }
+
     const { email, password } = await request.json();
 
     if (!email || !password) {
@@ -14,25 +26,18 @@ export async function POST(request: Request) {
     }
 
     const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: String(email).toLowerCase().trim() },
       include: { settings: true },
     });
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !verifyPassword(String(password), user.passwordHash)) {
       return NextResponse.json(
         { error: "Credenciais inválidas. Verifique o e-mail e a senha." },
         { status: 401 }
       );
     }
 
-    const cookieStore = await cookies();
-    cookieStore.set("worldbuild_session", user.id, {
-      httpOnly: true,
-      secure: false, // Permite funcionamento em http://localhost
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30, // 30 dias
-      path: "/",
-    });
+    await setSessionCookie(user.id);
 
     let settings = {};
     if (user.settings?.settings) {
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
+        role: user.role,
         settings,
       },
     });

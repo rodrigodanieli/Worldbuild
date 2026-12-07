@@ -47,6 +47,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         contentJson: sourceCard.contentJson,
         tags: sourceCard.tags,
         properties: sourceCard.properties,
+        customFields: sourceCard.customFields || "[]",
         isSecret: sourceCard.isSecret,
       },
     });

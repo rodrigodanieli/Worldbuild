@@ -43,6 +43,8 @@ export default async function ProjectWikiIndexPage({ params }: ProjectWikiIndexP
       title: `Bem-vindo a ${project.name}`,
       slug: "inicio",
       contentMarkdown: `# ${project.name}\n\nComece a registrar as localidades, facções, personagens e segredos desta campanha.\n\nDigite \`/\` para inserir blocos ou \`@\` para criar conexões.`,
+      contentJson: "{}",
+      properties: "{}",
       tags: JSON.stringify(["inicio", "lore"]),
     },
   });

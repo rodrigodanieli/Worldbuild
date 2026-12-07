@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { evaluateProjectAccess } from "@/lib/permissions";
 import { ProjectHeader } from "@/components/layout/ProjectHeader";
 import { Clock, Calendar, Sparkles, Plus, CreditCard, ExternalLink } from "lucide-react";
 
@@ -22,9 +23,15 @@ export default async function ProjectTimelinePage({ params }: ProjectTimelinePag
 
   const project = await prisma.world.findUnique({
     where: { id: projectId },
+    include: { shares: true },
   });
 
   if (!project) {
+    notFound();
+  }
+
+  const access = evaluateProjectAccess(currentUser, project);
+  if (!access.hasAccess || !access.allowedSections.includes("timeline")) {
     notFound();
   }
 

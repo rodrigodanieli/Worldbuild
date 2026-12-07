@@ -109,6 +109,7 @@ export async function POST(request: Request) {
         parentId: parentId || null,
         contentMarkdown: initialContent,
         contentJson: "{}",
+        properties: "{}",
         isSecret: !!isSecret,
         tags: JSON.stringify(tags || []),
       },

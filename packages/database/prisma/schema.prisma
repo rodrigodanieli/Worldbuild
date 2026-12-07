@@ -1,15 +1,44 @@
 // Prisma Schema para WorldBuild Hub
-// Suporta isolamento multiusuário, personalizações por linha e compartilhamento granular.
-// Provider atual: SQLite (facilmente migrável para PostgreSQL via DATABASE_URL).
+// Banco de dados padrão unificado (Dev, CI e Produção): MySQL 8+
+// Suporta isolamento multiusuário, setup inicial seguro, personalizações e compartilhamento granular.
 
 generator client {
   provider      = "prisma-client-js"
-  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------
+// CONFIGURAÇÃO GLOBAL DA INSTÂNCIA (SINGLETON)
+// Controla o estado do Setup Inicial e políticas do sistema
+// ----------------------------------------------------
+
+model SystemConfig {
+  id                  String    @id @default("global")
+  siteName            String    @default("WorldBuild Hub")
+  siteSubtitle        String?   @db.Text
+  allowRegistration   Boolean   @default(false)
+  defaultTheme        String    @default("dark")
+  defaultLocale       String    @default("pt-BR")
+  isSetupCompleted    Boolean   @default(false)
+  setupCompletedAt    DateTime?
+  setupCompletedById  String?
+
+  // Configurações do Servidor de E-mail (SMTP)
+  smtpHost            String?
+  smtpPort            Int       @default(587)
+  smtpSecure          Boolean   @default(false)
+  smtpUser            String?
+  smtpPasswordEnc     String?   @db.Text
+  smtpFromEmail       String?
+  smtpFromName        String?
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 }
 
 // ----------------------------------------------------
@@ -19,9 +48,10 @@ datasource db {
 model User {
   id           String        @id @default(uuid())
   email        String        @unique
-  passwordHash String
+  passwordHash String        @db.Text
   name         String
-  avatarUrl    String?
+  role         String        @default("default") // "admin" | "default" | "guest"
+  avatarUrl    String?       @db.Text
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -39,6 +69,26 @@ model User {
   // Compartilhamentos recebidos por e-mail
   sharedPages  PageShare[]
   sharedWorlds WorldShare[]
+
+  // Convites enviados por este usuário
+  sentInvites  UserInvite[]  @relation("InvitedByUser")
+}
+
+model UserInvite {
+  id                String    @id @default(uuid())
+  email             String
+  role              String    @default("default") // "admin" | "default" | "guest"
+  token             String    @unique
+  invitedById       String?
+  invitedBy         User?     @relation("InvitedByUser", fields: [invitedById], references: [id], onDelete: SetNull)
+  // JSON opcional com projetos e permissões granulares já pré-atribuídos ao convite (especialmente útil para guest)
+  projectScopesJson String?   @db.LongText
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([email])
 }
 
 model UserSettings {
@@ -48,7 +98,7 @@ model UserSettings {
 
   // Coluna única de personalização armazenando o estado em JSON
   // (tema, fontes preferidas, layout do editor, atalhos, modo DM padrão)
-  settings  String   @default("{\"theme\":\"dark\",\"showDmSecrets\":true,\"editorFontSize\":\"normal\"}")
+  settings  String   @db.LongText
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -59,44 +109,47 @@ model UserSettings {
 // ----------------------------------------------------
 
 model World {
-  id          String   @id @default(uuid())
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name        String
-  slug        String   @unique
-  description String?
-  coverImage  String?  // Imagem ou gradiente de fundo customizado do projeto
-  whiteboardData String? @default("{}") // Estado serializado do quadro de nós, cards e conexões
-  
-  // Link único para compartilhamento do mundo inteiro (se gerado)
-  shareToken  String?  @unique
-  isPublic    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(uuid())
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String   @unique
+  description    String?  @db.Text
+  coverImage     String?  @db.Text // Imagem ou gradiente de fundo customizado do projeto
+  whiteboardData String?  @db.LongText // Estado serializado do quadro de nós, cards e conexões
 
-  pages       Page[]
-  cards       Card[]
-  cardTags    CardTag[]
-  templates   Template[]
-  maps        WorldMap[]
-  relations   PageRelation[]
-  shares      WorldShare[]
-  media       ProjectMedia[]
-  boards      Board[]
+  // Link único para compartilhamento do mundo inteiro (se gerado)
+  shareToken     String?  @unique
+  isPublic       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  pages          Page[]
+  cards          Card[]
+  cardTags       CardTag[]
+  templates      Template[]
+  maps           WorldMap[]
+  relations      PageRelation[]
+  shares         WorldShare[]
+  media          ProjectMedia[]
+  boards         Board[]
 
   @@index([ownerId])
 }
 
 model WorldShare {
-  id              String   @id @default(uuid())
-  worldId         String
-  world           World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
-  sharedWithEmail String
+  id               String   @id @default(uuid())
+  worldId          String
+  world            World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  sharedWithEmail  String
   sharedWithUserId String?
-  sharedWithUser  User?    @relation(fields: [sharedWithUserId], references: [id], onDelete: SetNull)
-  role            String   @default("viewer") // "viewer", "player", "editor"
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  sharedWithUser   User?    @relation(fields: [sharedWithUserId], references: [id], onDelete: SetNull)
+  role             String   @default("viewer") // "viewer", "player", "editor"
+  // JSON opcional de escopos permitidos para convidados:
+  // { allowedSections: ["wiki","board","cards","maps","timeline"], allowedPageIds: string[] | null, allowedBoardIds: string[] | null }
+  permissionsJson  String?  @db.LongText
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([worldId, sharedWithEmail])
 }
@@ -110,12 +163,12 @@ model Template {
   worldId        String?
   world          World?   @relation(fields: [worldId], references: [id], onDelete: Cascade)
   name           String
-  description    String
+  description    String   @db.Text
   category       String   // "world", "location", "language", "dnd-character-5e", "item", etc.
   icon           String   @default("book")
-  defaultTags    String   @default("[]") // JSON Array
-  schemaFields   String   @default("[]") // JSON Array com PropertyDefinition
-  defaultContent String   @default("")
+  defaultTags    String   @db.Text // JSON Array
+  schemaFields   String   @db.LongText // JSON Array com PropertyDefinition
+  defaultContent String   @db.LongText
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -127,34 +180,34 @@ model Template {
 // ----------------------------------------------------
 
 model Page {
-  id              String   @id @default(uuid())
+  id              String    @id @default(uuid())
   worldId         String
-  world           World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  world           World     @relation(fields: [worldId], references: [id], onDelete: Cascade)
   ownerId         String
-  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   title           String
   slug            String
 
   // Hierarquia de pastas e subpáginas infinitas
   parentId        String?
-  parent          Page?    @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children        Page[]   @relation("PageHierarchy")
+  parent          Page?     @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children        Page[]    @relation("PageHierarchy")
 
   templateId      String?
   template        Template? @relation(fields: [templateId], references: [id], onDelete: SetNull)
   icon            String?
-  featuredImage   String?
-  
-  // Link único para compartilhamento direto de página
-  shareToken      String?  @unique
+  featuredImage   String?   @db.Text
 
-  tags            String   @default("[]") // JSON Array de strings
-  properties      String   @default("{}") // JSON Object com valores dos campos do template
-  contentMarkdown String   @default("")
-  contentJson     String   @default("{}") // JSON Object do TipTap
-  isSecret        Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  // Link único para compartilhamento direto de página
+  shareToken      String?   @unique
+
+  tags            String    @db.Text // JSON Array de strings
+  properties      String    @db.LongText // JSON Object com valores dos campos do template
+  contentMarkdown String    @db.LongText
+  contentJson     String    @db.LongText // JSON Object do TipTap
+  isSecret        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   outboundRelations PageRelation[]       @relation("SourceRelation")
   inboundRelations  PageRelation[]       @relation("TargetRelation")
@@ -168,15 +221,15 @@ model Page {
 }
 
 model PageShare {
-  id              String   @id @default(uuid())
-  pageId          String
-  page            Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  sharedWithEmail String
+  id               String   @id @default(uuid())
+  pageId           String
+  page             Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  sharedWithEmail  String
   sharedWithUserId String?
-  sharedWithUser  User?    @relation(fields: [sharedWithUserId], references: [id], onDelete: SetNull)
-  role            String   @default("viewer") // "viewer", "editor"
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  sharedWithUser   User?    @relation(fields: [sharedWithUserId], references: [id], onDelete: SetNull)
+  role             String   @default("viewer") // "viewer", "editor"
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([pageId, sharedWithEmail])
 }
@@ -209,13 +262,13 @@ model WorldMap {
   worldId            String
   world              World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
   title              String
-  subtitle           String?
+  subtitle           String?  @db.Text
   category           String   @default("world") // "world", "region", "dungeon"
   width              Int      @default(2400)
   height             Int      @default(1600)
   backgroundSvgTheme String   @default("world") // "world", "city", "dungeon"
-  originalImageUrl   String?
-  tilesBasePath      String?
+  originalImageUrl   String?  @db.Text
+  tilesBasePath      String?  @db.Text
   parentMapId        String?
   isSecret           Boolean  @default(false)
   createdAt          DateTime @default(now())
@@ -231,10 +284,10 @@ model MapPin {
   x           Int
   y           Int
   title       String
-  description String?
+  description String?  @db.Text
   category    String   @default("landmark")
   color       String   @default("#38bdf8")
-  tags        String   @default("[]") // JSON Array
+  tags        String   @db.Text // JSON Array
   isSecret    Boolean  @default(false)
   pageId      String?
   page        Page?    @relation(fields: [pageId], references: [id], onDelete: SetNull)
@@ -257,9 +310,9 @@ model DndCharacterSheet {
   level         Int      @default(1)
   hpMax         Int      @default(10)
   hpCurrent     Int      @default(10)
-  attributes    String   @default("{}") // JSON: { for, des, con, int, sab, car }
-  spellSlots    String   @default("{}") // JSON: { 1: { total: 4, used: 1 }, ... }
-  inventory     String   @default("[]") // JSON: Array de itens vinculados
+  attributes    String   @db.Text // JSON: { for, des, con, int, sab, car }
+  spellSlots    String   @db.Text // JSON: { 1: { total: 4, used: 1 }, ... }
+  inventory     String   @db.LongText // JSON: Array de itens vinculados
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -275,11 +328,11 @@ model PageAsset {
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   filename     String
-  originalName String
+  originalName String   @db.Text
   mimeType     String   // "image/png", "image/jpeg", "video/mp4", etc.
   mediaType    String   // "image" ou "video"
   sizeBytes    Int
-  url          String
+  url          String   @db.Text
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -303,12 +356,12 @@ model Card {
   tagId           String?
   tag             CardTag?    @relation(fields: [tagId], references: [id], onDelete: SetNull)
   icon            String?     @default("credit-card")
-  coverImage      String?
-  tags            String      @default("[]") // JSON Array
-  properties      String      @default("{}") // JSON Object
-  customFields    String      @default("[]") // JSON Array com linhas, colunas e definições de campos do contexto
-  contentMarkdown String      @default("")
-  contentJson     String      @default("{}")
+  coverImage      String?     @db.Text
+  tags            String      @db.Text // JSON Array
+  properties      String      @db.LongText // JSON Object
+  customFields    String      @db.LongText // JSON Array com linhas, colunas e definições de campos do contexto
+  contentMarkdown String      @db.LongText
+  contentJson     String      @db.LongText
   isSecret        Boolean     @default(false)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
@@ -326,9 +379,9 @@ model CardTag {
   world          World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
   name           String
   color          String   @default("#38bdf8") // Código hexadecimal (#RRGGBB)
-  templateFields String   @default("[]")     // JSON Array com os campos e layout padrão da tag
-  defaultBanner  String?                     // Imagem de capa padrão da tag
-  defaultAvatar  String?                     // Avatar padrão da tag
+  templateFields String   @db.LongText // JSON Array com os campos e layout padrão da tag
+  defaultBanner  String?  @db.Text // Imagem de capa padrão da tag
+  defaultAvatar  String?  @db.Text // Avatar padrão da tag
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -340,15 +393,15 @@ model CardTag {
 }
 
 model CardTagTemplate {
-  id             String   @id @default(uuid())
-  tagId          String
-  tag            CardTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
-  name           String   // Nome customizado do template (ex: "Metrópole", "NPC Comerciante")
-  fields         String   @default("[]") // JSON Array com os campos CardCustomField[]
-  defaultBanner  String?
-  defaultAvatar  String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(uuid())
+  tagId         String
+  tag           CardTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  name          String   // Nome customizado do template (ex: "Metrópole", "NPC Comerciante")
+  fields        String   @db.LongText // JSON Array com os campos CardCustomField[]
+  defaultBanner String?  @db.Text
+  defaultAvatar String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([tagId])
 }
@@ -360,11 +413,11 @@ model CardAsset {
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   filename     String
-  originalName String
+  originalName String   @db.Text
   mimeType     String
   mediaType    String   // "image" ou "video"
   sizeBytes    Int
-  url          String
+  url          String   @db.Text
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -383,14 +436,14 @@ model ProjectMedia {
   project      World    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  originalName String
+  originalName String   @db.Text
   hash         String   // Identificador único / hash seguro
   filename     String   // Nome salvo no disco (<hash>.<ext>)
   format       String   // MIME type (ex: "image/png", "audio/mp3", "video/mp4")
   mediaType    String   // "image" | "video" | "audio"
   sizeBytes    Int      // Tamanho em bytes
   resource     String   // Identificador [RECURSO]_[FERRAMENTA]
-  url          String   // Link público "/uploads/<filename>"
+  url          String   @db.Text // Link público "/uploads/<filename>"
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -407,13 +460,10 @@ model Board {
   worldId     String
   world       World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
   name        String
-  description String?
-  data        String   @default("{\"nodes\":[],\"edges\":[]}") // Estado serializado dos nós e arestas
+  description String?  @db.Text
+  data        String   @db.LongText // Estado serializado dos nós e arestas
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([worldId])
 }
-
-
-

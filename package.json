@@ -2,20 +2,34 @@
   "name": "worldbuild-monorepo",
   "private": true,
   "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
-    "lint": "turbo run lint",
+    "build": "pnpm --filter @worldbuild/database db:generate && turbo run build --filter=@worldbuild/web...",
+    "build:all": "pnpm --filter @worldbuild/database db:generate && turbo run build",
+    "build:hostinger": "pnpm --filter @worldbuild/database db:generate && pnpm --filter @worldbuild/database db:deploy && turbo run build --filter=@worldbuild/web...",
+    "start": "pnpm --filter @worldbuild/web start",
+    "dev": "turbo run dev --filter=@worldbuild/web...",
+    "dev:all": "turbo run dev",
+    "db:generate": "pnpm --filter @worldbuild/database db:generate",
+    "db:migrate": "pnpm --filter @worldbuild/database db:migrate",
+    "db:deploy": "pnpm --filter @worldbuild/database db:deploy",
+    "db:seed": "pnpm --filter @worldbuild/database db:seed",
+    "lint": "turbo run lint --filter=@worldbuild/web...",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
   },
   "devDependencies": {
     "prettier": "^3.4.2",
-    "puppeteer-core": "^25.15.0",
     "turbo": "^2.4.2",
     "typescript": "^5.7.3"
   },
   "pnpm": {
+    "overrides": {
+      "react": "19.0.0",
+      "react-dom": "19.0.0"
+    },
     "onlyBuiltDependencies": [
       "@prisma/client",
       "@prisma/engines",

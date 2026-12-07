@@ -41,6 +41,8 @@ export interface ProjectsDashboardProps {
     id: string;
     name: string;
     email: string;
+    role?: string;
+    avatarUrl?: string | null;
     settings?: Record<string, any>;
   };
   initialProjects: ProjectItem[];
@@ -190,25 +192,28 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
 
         {/* 3. Grid de 3 Colunas por N Linhas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* PRIMEIRA CASA DA GRID: SEMPRE O BOTÃO DE NOVO PROJETO (+) */}
-          <div
-            onClick={() => setIsCreateOpen(true)}
-            className="group relative h-64 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 bg-[#12151e]/50 hover:bg-[#161a26] transition flex flex-col items-center justify-center cursor-pointer p-6 shadow-lg"
-          >
-            <div className="h-14 w-14 rounded-full bg-slate-800/80 group-hover:bg-amber-500 group-hover:scale-110 flex items-center justify-center transition shadow-md">
-              <Plus className="h-7 w-7 text-slate-400 group-hover:text-black transition" />
+          {/* PRIMEIRA CASA DA GRID: BOTÃO DE NOVO PROJETO (+) APENAS PARA ADMIN / DEFAULT */}
+          {user.role !== "guest" && (
+            <div
+              onClick={() => setIsCreateOpen(true)}
+              className="group relative h-64 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 bg-[#12151e]/50 hover:bg-[#161a26] transition flex flex-col items-center justify-center cursor-pointer p-6 shadow-lg"
+            >
+              <div className="h-14 w-14 rounded-full bg-slate-800/80 group-hover:bg-amber-500 group-hover:scale-110 flex items-center justify-center transition shadow-md">
+                <Plus className="h-7 w-7 text-slate-400 group-hover:text-black transition" />
+              </div>
+              <h3 className="font-bold text-base text-slate-200 group-hover:text-amber-400 transition mt-4">
+                Criar Novo Projeto
+              </h3>
+              <p className="text-xs text-slate-500 text-center mt-1">
+                Inicie um novo mundo com wiki, mapas e linha do tempo
+              </p>
             </div>
-            <h3 className="font-bold text-base text-slate-200 group-hover:text-amber-400 transition mt-4">
-              Criar Novo Projeto
-            </h3>
-            <p className="text-xs text-slate-500 text-center mt-1">
-              Inicie um novo mundo com wiki, mapas e linha do tempo
-            </p>
-          </div>
+          )}
 
           {/* DEMAIS CASAS DA GRID: CADA CASA É UM PROJETO */}
           {projects.map((project) => {
             const isOwner = project.ownerId === user.id;
+            const canManage = isOwner || user.role === "admin";
             const menuOpen = activeMenuId === project.id;
             const bgImage = project.coverImage || COVER_PRESETS[0].url;
 
@@ -237,7 +242,8 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
                     {isOwner ? "Mestre / Criador" : "Convidado"}
                   </span>
 
-                  {/* Botão de Três Pontos (...) */}
+                  {/* Botão de Três Pontos (...) apenas para quem pode gerenciar */}
+                  {canManage && (
                   <div className="relative">
                     <button
                       onClick={(e) => {
@@ -280,7 +286,7 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
                           <span>Plano de Fundo</span>
                         </button>
 
-                        {isOwner && (
+                        {canManage && (
                           <>
                             <div className="my-1 border-t border-slate-800" />
                             <button
@@ -295,6 +301,7 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
 
                 {/* Parte Inferior do Card: Nome do Projeto e Informações */}

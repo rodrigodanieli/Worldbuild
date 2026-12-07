@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { canCreateProjects, isPlatformAdmin } from "@/lib/permissions";
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -8,24 +9,32 @@ export async function GET() {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
 
+  if (!canCreateProjects(currentUser)) {
+    return NextResponse.json(
+      { error: "Contas do tipo Convidado (Guest) possuem acesso apenas de visualização e não podem criar novos projetos." },
+      { status: 403 }
+    );
+  }
+
   try {
-    // Busca apenas os projetos que o usuário é dono ou tem compartilhamento
     const projects = await prisma.world.findMany({
-      where: {
-        OR: [
-          { ownerId: currentUser.id },
-          {
-            shares: {
-              some: {
-                OR: [
-                  { sharedWithEmail: currentUser.email },
-                  { sharedWithUserId: currentUser.id },
-                ],
+      where: isPlatformAdmin(currentUser)
+        ? {}
+        : {
+            OR: [
+              { ownerId: currentUser.id },
+              {
+                shares: {
+                  some: {
+                    OR: [
+                      { sharedWithEmail: currentUser.email },
+                      { sharedWithUserId: currentUser.id },
+                    ],
+                  },
+                },
               },
-            },
+            ],
           },
-        ],
-      },
       include: {
         owner: { select: { id: true, name: true, email: true } },
         _count: {
@@ -49,6 +58,13 @@ export async function POST(request: Request) {
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  if (!canCreateProjects(currentUser)) {
+    return NextResponse.json(
+      { error: "Contas do tipo Convidado (Guest) possuem acesso apenas de visualização e não podem criar novos projetos." },
+      { status: 403 }
+    );
   }
 
   try {

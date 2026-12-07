@@ -37,6 +37,8 @@ Thumbs.db
 # Storage & Temporary files
 uploads/
 data/
+scratch/
+*.tsbuildinfo
 tiles_cache/
 *.sqlite
 *.sqlite-journal

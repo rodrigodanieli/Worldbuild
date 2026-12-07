@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { evaluateProjectAccess } from "@/lib/permissions";
 import { ProjectHeader } from "@/components/layout/ProjectHeader";
 import { CardsClientContainer } from "@/components/cards/CardsClientContainer";
 import { CardItem } from "@/components/cards/CardsSidebar";
@@ -56,12 +57,8 @@ export default async function ScopedCardPage({
     notFound();
   }
 
-  const isOwner = project.ownerId === currentUser.id;
-  const projectShare = project.shares.find(
-    (s) => s.sharedWithEmail === currentUser.email || s.sharedWithUserId === currentUser.id
-  );
-
-  if (!isOwner && !projectShare) {
+  const access = evaluateProjectAccess(currentUser, project);
+  if (!access.hasAccess || !access.allowedSections.includes("cards")) {
     notFound();
   }
 
@@ -77,8 +74,7 @@ export default async function ScopedCardPage({
     notFound();
   }
 
-  // Se o card for secreto de DM e o usuário não for dono nem editor com permissão
-  if (card.isSecret && !isOwner && projectShare?.role === "viewer") {
+  if (card.isSecret && !access.canManageProject && !access.canEdit) {
     notFound();
   }
 
@@ -93,7 +89,7 @@ export default async function ScopedCardPage({
 
   // Lista de artigos da Wiki para menções via @
   const visiblePages = project.pages
-    .filter((p) => isOwner || !p.isSecret)
+    .filter((p) => access.canManageProject || !p.isSecret)
     .map((p) => ({
       id: p.id,
       title: p.title,
@@ -132,7 +128,7 @@ export default async function ScopedCardPage({
           createdAt: card.createdAt.toISOString(),
           owner: card.owner,
         }}
-        isOwner={isOwner}
+        isOwner={access.canEdit}
       />
     </div>
   );

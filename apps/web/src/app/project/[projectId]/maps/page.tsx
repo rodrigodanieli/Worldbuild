@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { evaluateProjectAccess } from "@/lib/permissions";
 import { ProjectHeader } from "@/components/layout/ProjectHeader";
 import { MAPS_DATABASE, MapData } from "@/components/maps/fantasy-map-data";
 import { ClientProjectMapWrapper } from "@/components/maps/ClientProjectMapWrapper";
@@ -32,6 +33,11 @@ export default async function ProjectMapsPage({ params }: ProjectMapsPageProps):
   });
 
   if (!project) {
+    notFound();
+  }
+
+  const access = evaluateProjectAccess(currentUser, project);
+  if (!access.hasAccess || !access.allowedSections.includes("maps")) {
     notFound();
   }
 

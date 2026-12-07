@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
+import { getPrimaryUploadDir } from "@/lib/storage";
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
@@ -118,8 +119,8 @@ export async function POST(request: Request) {
 
     const uniqueFilename = `${hash}${ext}`;
 
-    // Garante que o diretório public/uploads exista
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
+    // Garante que o diretório persistente de uploads (UPLOAD_DIR ou public/uploads) exista
+    const uploadDir = getPrimaryUploadDir();
     await fs.mkdir(uploadDir, { recursive: true });
     const filePath = path.join(uploadDir, uniqueFilename);
 

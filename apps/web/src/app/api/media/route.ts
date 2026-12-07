@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
-import fs from "fs/promises";
-import path from "path";
+import { removeUploadedFileFromDisk } from "@/lib/storage";
 
 export async function GET(request: Request) {
   try {
@@ -85,8 +84,7 @@ export async function DELETE(request: Request) {
         where: { filename: media.filename },
       });
       if (remaining === 0) {
-        const filePath = path.join(process.cwd(), "public", "uploads", media.filename);
-        await fs.unlink(filePath).catch(() => {});
+        await removeUploadedFileFromDisk(media.filename);
       }
     } catch (e) {
       // Ignora erro de exclusão de arquivo físico
