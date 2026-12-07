@@ -4,6 +4,7 @@ import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
 import { isPlatformAdmin, normalizePlatformRole } from "@/lib/permissions";
 import { sendInvitationEmail } from "@/lib/mailer";
+import { getAppBaseUrl } from "@/lib/url";
 
 export interface InviteProjectScopeInput {
   worldId: string;
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  const origin = new URL(request.url).origin;
+  const origin = getAppBaseUrl(request);
 
   return NextResponse.json({
     users: users.map((u) => ({
@@ -178,7 +179,7 @@ export async function POST(request: Request) {
         .catch(() => {});
     }
 
-    const origin = new URL(request.url).origin;
+    const origin = getAppBaseUrl(request);
     const inviteUrl = `${origin}/invite/${token}`;
 
     const mailResult = await sendInvitationEmail({
