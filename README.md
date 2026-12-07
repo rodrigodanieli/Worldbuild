@@ -36,7 +36,7 @@ O WorldBuild Hub inclui um script de instalação interativo que prepara o ambie
 
 ### 🐧 No Linux / macOS / WSL:
 ```bash
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 chmod +x install.sh
 ./install.sh
@@ -44,7 +44,7 @@ chmod +x install.sh
 
 ### 🪟 No Windows (PowerShell):
 ```powershell
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 .\install.ps1
 ```
@@ -57,7 +57,12 @@ O assistente permite escolher entre:
 
 ## 🐳 Executando Diretamente com Docker Compose
 
-Se preferir rodar diretamente sem o instalador:
+A imagem oficial pré-compilada está publicada no Docker Hub como [`rdanieli/worldbuild:latest`](https://hub.docker.com/r/rdanieli/worldbuild). Se preferir rodar diretamente sem o instalador:
+
+```bash
+# Baixar a imagem diretamente do Docker Hub
+docker pull rdanieli/worldbuild:latest
+```
 
 ### Opção 1: SQLite (Ultra-Leve / Zero Infra Extra)
 ```bash

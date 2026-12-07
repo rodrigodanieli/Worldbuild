@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: worldbuild:latest
+    image: rdanieli/worldbuild:latest
     container_name: worldbuild-app
     restart: unless-stopped
     ports:

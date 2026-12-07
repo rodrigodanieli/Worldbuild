@@ -72,7 +72,7 @@ O WorldBuild Hub foi projetado para rodar em qualquer máquina com **Docker**:
 
 ```bash
 # Clone o repositório
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 
 # Execute o instalador automático:

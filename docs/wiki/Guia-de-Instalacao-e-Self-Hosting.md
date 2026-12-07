@@ -22,7 +22,7 @@ O repositório inclui instaladores interativos prontos para configurar o ambient
 
 ### No Linux / macOS / WSL:
 ```bash
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 chmod +x install.sh
 ./install.sh
@@ -30,7 +30,7 @@ chmod +x install.sh
 
 ### No Windows (PowerShell):
 ```powershell
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 .\install.ps1
 ```
@@ -44,11 +44,16 @@ O assistente solicitará:
 
 ## 🐳 Método 2: Instalação Manual com Docker Compose
 
+A imagem oficial do WorldBuild Hub está publicada e disponível publicamente no Docker Hub:
+```bash
+docker pull rdanieli/worldbuild:latest
+```
+
 Caso prefira gerenciar seus arquivos manualmente:
 
 ### 1. Clonar o Repositório
 ```bash
-git clone https://github.com/seu-usuario/worldbuild.git
+git clone https://github.com/rodrigodanieli/worldbuild.git
 cd worldbuild
 ```
 
