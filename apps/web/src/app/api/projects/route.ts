@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@worldbuild/database";
 import { getCurrentUser } from "@/lib/auth";
 import { canCreateProjects, isPlatformAdmin } from "@/lib/permissions";
+import { WORLD_TEMPLATE_PRESETS } from "@/lib/world-presets";
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -68,29 +69,62 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { name, description, coverImage } = await request.json();
+    const { name, description, coverImage, presetId } = await request.json();
 
     if (!name || !name.trim()) {
-      return NextResponse.json({ error: "O nome do projeto é obrigatório" }, { status: 400 });
+      return NextResponse.json({ error: "O nome do mundo é obrigatório" }, { status: 400 });
     }
 
     const baseSlug = name
       .toLowerCase()
       .trim()
       .replace(/[^\w\s-]/g, "")
-      .replace(/\s+/g, "-");
+      .replace(/\s+/g, "-") || "mundo";
 
     const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+    const selectedPreset = presetId
+      ? WORLD_TEMPLATE_PRESETS.find((p) => p.id === presetId)
+      : undefined;
 
-    const newProject = await prisma.world.create({
-      data: {
-        ownerId: currentUser.id,
-        name: name.trim(),
-        slug,
-        description: description?.trim() || null,
-        coverImage: coverImage?.trim() || "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-        isPublic: false,
-      },
+    const newProject = await prisma.$transaction(async (tx) => {
+      const world = await tx.world.create({
+        data: {
+          ownerId: currentUser.id,
+          name: name.trim(),
+          slug,
+          description: description?.trim() || null,
+          coverImage:
+            coverImage?.trim() ||
+            "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
+          whiteboardData: "{}",
+          isPublic: false,
+        },
+      });
+
+      if (selectedPreset) {
+        for (const tagDef of selectedPreset.tags) {
+          const createdTag = await tx.cardTag.create({
+            data: {
+              worldId: world.id,
+              name: tagDef.name,
+              color: tagDef.color,
+              templateFields: JSON.stringify(tagDef.templates[0]?.fields || []),
+            },
+          });
+
+          for (const tplDef of tagDef.templates) {
+            await tx.cardTagTemplate.create({
+              data: {
+                tagId: createdTag.id,
+                name: tplDef.name,
+                fields: JSON.stringify(tplDef.fields),
+              },
+            });
+          }
+        }
+      }
+
+      return world;
     });
 
     return NextResponse.json({ project: newProject }, { status: 201 });

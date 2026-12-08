@@ -13,10 +13,15 @@ import {
   Lock, 
   Sparkles,
   X,
-  ExternalLink
+  ExternalLink,
+  Layers,
+  Swords,
+  CheckCircle2,
+  Globe,
 } from "lucide-react";
 import Link from "next/link";
 import { ProjectHeader } from "../layout/ProjectHeader";
+import { WORLD_TEMPLATE_PRESETS, CAMPAIGN_PRESETS } from "@/lib/world-presets";
 
 export interface ProjectItem {
   id: string;
@@ -74,6 +79,8 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
 
   // Estados dos Modais
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createTab, setCreateTab] = useState<"blank" | "presets" | "campaigns">("blank");
+  const [selectedPresetId, setSelectedPresetId] = useState<string>("rpg-fantasia");
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newCover, setNewCover] = useState(COVER_PRESETS[0].url);
@@ -97,14 +104,16 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
           name: newName,
           description: newDesc,
           coverImage: newCover,
+          presetId: createTab === "presets" ? selectedPresetId : undefined,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao criar projeto");
+      if (!res.ok) throw new Error(data.error || "Erro ao criar mundo");
 
       setProjects((prev) => [data.project, ...prev]);
       setIsCreateOpen(false);
+      setCreateTab("blank");
       setNewName("");
       setNewDesc("");
       router.refresh();
@@ -179,14 +188,14 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
         <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-800">
           <div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
-              Meus Projetos & Mundos de RPG
+              Meus Mundos & Campanhas
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Selecione um projeto para gerenciar a wiki, mapas 14K, mapa mental, cronograma e quadros.
+              Selecione um mundo para gerenciar a wiki, cards, templates, mapas, timeline e quadros.
             </p>
           </div>
           <span className="text-xs font-mono text-slate-400 px-3 py-1.5 rounded-lg bg-[#141721] border border-slate-800">
-            {projects.length} {projects.length === 1 ? "projeto ativo" : "projetos ativos"}
+            {projects.length} {projects.length === 1 ? "mundo ativo" : "mundos ativos"}
           </span>
         </div>
 
@@ -202,10 +211,10 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
                 <Plus className="h-7 w-7 text-slate-400 group-hover:text-black transition" />
               </div>
               <h3 className="font-bold text-base text-slate-200 group-hover:text-amber-400 transition mt-4">
-                Criar Novo Projeto
+                Criar Mundo
               </h3>
               <p className="text-xs text-slate-500 text-center mt-1">
-                Inicie um novo mundo com wiki, mapas e linha do tempo
+                Inicie um mundo do zero ou com presets prontos de RPG
               </p>
             </div>
           )}
@@ -294,7 +303,7 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
                               className="flex w-full items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-950/40 transition"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
-                              <span>Excluir Projeto</span>
+                              <span>Excluir Mundo</span>
                             </button>
                           </>
                         )}
@@ -336,14 +345,14 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
         </div>
       </main>
 
-      {/* MODAL: CRIAR NOVO PROJETO */}
+      {/* MODAL: CRIAR MUNDO (COM ABAS: EM BRANCO | PRESETS | CAMPANHAS) */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#12151e] p-6 shadow-2xl animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#12151e] p-6 shadow-2xl animate-in zoom-in-95 duration-150 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-amber-400" />
-                Criar Novo Projeto (Mundo de RPG)
+                Criar Mundo
               </h3>
               <button
                 onClick={() => setIsCreateOpen(false)}
@@ -353,80 +362,216 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
               </button>
             </div>
 
-            <form onSubmit={handleCreateProject} className="mt-4 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Nome do Projeto / Mundo *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Ex: Reino de Faerûn ou Campanha Sol Negro"
-                  className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
-                />
-              </div>
+            {/* Abas do Modal de Criação */}
+            <div className="flex items-center gap-1 border-b border-slate-800 mt-3 mb-5">
+              <button
+                type="button"
+                onClick={() => setCreateTab("blank")}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition -mb-px ${
+                  createTab === "blank"
+                    ? "border-amber-400 text-amber-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>Mundo em Branco</span>
+              </button>
 
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Descrição Rápida (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Ex: Campanha de mistério e exploração náutica"
-                  className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => setCreateTab("presets")}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition -mb-px ${
+                  createTab === "presets"
+                    ? "border-amber-400 text-amber-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Presets</span>
+              </button>
 
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-                  Plano de Fundo (Capa do Projeto)
-                </label>
-                <div className="grid grid-cols-2 gap-2 mb-2">
-                  {COVER_PRESETS.map((p) => (
-                    <div
-                      key={p.name}
-                      onClick={() => setNewCover(p.url)}
-                      style={{ backgroundImage: `url('${p.url}')` }}
-                      className={`h-16 rounded-lg bg-cover bg-center border-2 cursor-pointer flex items-end p-1.5 transition ${
-                        newCover === p.url ? "border-amber-400 shadow-md scale-102" : "border-transparent opacity-70 hover:opacity-100"
-                      }`}
-                    >
-                      <span className="text-[10px] font-bold text-white bg-black/60 px-1.5 py-0.2 rounded">
-                        {p.name}
-                      </span>
+              <button
+                type="button"
+                onClick={() => setCreateTab("campaigns")}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition -mb-px ${
+                  createTab === "campaigns"
+                    ? "border-sky-400 text-sky-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Swords className="h-3.5 w-3.5" />
+                <span>Campanhas</span>
+              </button>
+            </div>
+
+            {createTab === "campaigns" ? (
+              <div className="space-y-4">
+                {CAMPAIGN_PRESETS.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-800 bg-[#161a26]/60 p-8 text-center space-y-3">
+                    <Swords className="h-10 w-10 text-sky-400/70 mx-auto" />
+                    <h4 className="text-sm font-bold text-white">
+                      Presets de Campanhas Completas
+                    </h4>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+                      Aqui ficarão disponíveis pacotes completos de campanha — com{" "}
+                      <strong>artigos da Wiki, Cards preenchidos, Mapas, Boards e Templates</strong>{" "}
+                      prontos para jogar imediatamente.
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-[11px] font-semibold text-sky-300">
+                      Nenhuma campanha pronta cadastrada ainda (Em breve)
                     </div>
-                  ))}
-                </div>
-                <input
-                  type="url"
-                  value={newCover}
-                  onChange={(e) => setNewCover(e.target.value)}
-                  placeholder="Ou insira a URL de uma imagem personalizada..."
-                  className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
-                />
-              </div>
+                  </div>
+                ) : null}
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-black transition shadow-lg shadow-amber-950/40 disabled:opacity-50"
-                >
-                  {isSubmitting ? "Criando..." : "Criar Projeto"}
-                </button>
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateOpen(false)}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200"
+                  >
+                    Fechar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateTab("presets")}
+                    className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-black transition"
+                  >
+                    Ver Presets de RPG
+                  </button>
+                </div>
               </div>
-            </form>
+            ) : (
+              <form onSubmit={handleCreateProject} className="space-y-4">
+                {createTab === "presets" && (
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-amber-300 block">
+                      Escolha um Preset de Templates para o Novo Mundo
+                    </label>
+                    <div className="space-y-2.5">
+                      {WORLD_TEMPLATE_PRESETS.map((preset) => {
+                        const isSelected = selectedPresetId === preset.id;
+                        return (
+                          <div
+                            key={preset.id}
+                            onClick={() => setSelectedPresetId(preset.id)}
+                            className={`p-4 rounded-xl border cursor-pointer transition ${
+                              isSelected
+                                ? "border-amber-500 bg-amber-500/10"
+                                : "border-slate-800 bg-[#181c28] hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-bold text-white">{preset.name}</span>
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                                  {preset.badge}
+                                </span>
+                              </div>
+                              {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-400 shrink-0" />}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                              {preset.description}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 mt-3">
+                              {preset.tags.map((t) => (
+                                <span
+                                  key={t.name}
+                                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                                  style={{
+                                    backgroundColor: `${t.color}15`,
+                                    borderColor: `${t.color}40`,
+                                    color: t.color,
+                                  }}
+                                >
+                                  {t.name} ({t.templates.length})
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">
+                    Nome do Mundo *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="Ex: Reino de Faerûn ou Crônicas de Eldoria"
+                    className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">
+                    Descrição Rápida (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    placeholder="Ex: Mundo de fantasia medieval e exploração"
+                    className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                    Plano de Fundo (Capa do Mundo)
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                    {COVER_PRESETS.map((p) => (
+                      <div
+                        key={p.name}
+                        onClick={() => setNewCover(p.url)}
+                        style={{ backgroundImage: `url('${p.url}')` }}
+                        className={`h-14 rounded-lg bg-cover bg-center border-2 cursor-pointer flex items-end p-1.5 transition ${
+                          newCover === p.url ? "border-amber-400 shadow-md scale-102" : "border-transparent opacity-70 hover:opacity-100"
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold text-white bg-black/60 px-1.5 py-0.2 rounded">
+                          {p.name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <input
+                    type="url"
+                    value={newCover}
+                    onChange={(e) => setNewCover(e.target.value)}
+                    placeholder="Ou insira a URL de uma imagem personalizada..."
+                    className="w-full px-3 py-2 rounded-lg bg-[#181c28] border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateOpen(false)}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-5 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-black transition shadow-lg shadow-amber-950/40 disabled:opacity-50"
+                  >
+                    {isSubmitting
+                      ? "Criando..."
+                      : createTab === "presets"
+                      ? "Criar Mundo com Preset"
+                      : "Criar Mundo"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -437,7 +582,7 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
           <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#12151e] p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white">
-                Editar Configurações do Projeto
+                Editar Configurações do Mundo
               </h3>
               <button
                 onClick={() => setEditingProject(null)}
@@ -450,7 +595,7 @@ export function ProjectsDashboard({ user, initialProjects }: ProjectsDashboardPr
             <form onSubmit={handleUpdateProject} className="mt-4 space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Nome do Projeto
+                  Nome do Mundo
                 </label>
                 <input
                   type="text"

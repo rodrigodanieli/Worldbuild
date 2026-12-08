@@ -104,7 +104,7 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
         <Link
           href="/"
           className="flex items-center gap-2 group transition"
-          title="Ver todos os projetos"
+          title="Ver todos os mundos"
         >
           <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-md shadow-amber-900/30 group-hover:scale-105 transition">
             <Sparkles className="h-4 w-4 text-black" />
@@ -122,7 +122,7 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
               className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1 transition"
             >
               <FolderKanban className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Projetos</span>
+              <span className="hidden md:inline">Mundos</span>
             </Link>
             <ChevronRight className="h-3 w-3 text-slate-600" />
             <span className="text-xs font-bold text-amber-300 truncate max-w-[160px] md:max-w-[220px]">
