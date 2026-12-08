@@ -128,6 +128,12 @@ export function CardEditor({
   const [cardCoverImage, setCardCoverImage] = useState<string | null>(coverImage || null);
   const [cardIcon, setCardIcon] = useState<string | null>(icon || null);
 
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [cardIcon]);
+
   // Estados de Controle do Menu (...) e Modo de Edição
   const [activeTab, setActiveTab] = useState<"context" | "notes">("context");
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
@@ -744,42 +750,14 @@ export function CardEditor({
         </div>
       )}
 
-      {/* Área Central de Escrita Limpa Estilo Notion */}
+      {/* Área Central de Escrita Minimalista Estilo VVD */}
       <div className="flex-1 overflow-y-auto">
-        <div className={`mx-auto pb-16 ${isWindowed ? "pt-2 px-3 max-w-full" : "pt-4 px-8 max-w-4xl"}`}>
-          {/* BARRA SUPERIOR DO CARD (ACIMA DOS CAMPOS E BANNER): Tag, Status e Menu de Três Pontos (...) na Direita */}
-          <div className="flex items-center justify-between gap-3 mb-3.5 pb-2 border-b border-slate-800/80">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Seletor de Tag com Cores Customizadas do Projeto (Opcional) */}
-              <div
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition"
-                style={{
-                  backgroundColor: `${activeTagColor}15`,
-                  borderColor: `${activeTagColor}44`,
-                  color: activeTagColor,
-                }}
-              >
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: activeTagColor }} />
-                <select
-                  value={currentTagId || (tags.find((t) => t.name === cardCategory)?.id || "")}
-                  onChange={(e) => handleTagChange(e.target.value)}
-                  disabled={isLocked}
-                  className="bg-transparent border-none text-[11px] font-semibold focus:outline-none cursor-pointer"
-                  style={{ color: activeTagColor }}
-                >
-                  <option value="" className="bg-[#141721] text-slate-300">
-                    (Sem Tag)
-                  </option>
-                  {tags.map((t) => (
-                    <option key={t.id} value={t.id} className="bg-[#141721] text-slate-200">
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
+        <div className={`mx-auto pb-16 ${isWindowed ? "pt-3 px-4 max-w-full" : "pt-5 px-8 max-w-4xl"}`}>
+          {/* BARRA SUPERIOR DISCRETA: Status, Modo Edição e Menu (...) na Direita */}
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {/* Status de Salvamento */}
-              <div className="text-[11px] text-slate-500 flex items-center gap-1 font-mono">
+              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 font-mono">
                 {saveStatus === "saving" ? (
                   <span className="text-amber-400 flex items-center gap-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
@@ -790,21 +768,20 @@ export function CardEditor({
                 ) : (
                   <span className="text-emerald-400 flex items-center gap-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span className="text-slate-400">Salvo</span>
+                    <span className="text-slate-500">Salvo</span>
                   </span>
                 )}
               </div>
 
-              {/* Indicador de Modo de Edição Ativo */}
               {isEditMode && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-500/15 text-amber-300 flex items-center gap-1">
                   <Sliders className="h-2.5 w-2.5" />
-                  <span>Modo Edição Ativo</span>
+                  <span>Editando campos</span>
                 </span>
               )}
             </div>
 
-            {/* LADO DIREITO: Menu 3 Pontos (...) do Notion e Controles de Janela */}
+            {/* LADO DIREITO: Menu 3 Pontos (...) e Controles de Janela */}
             <div className="flex items-center gap-1.5 shrink-0">
               <NotionCardMenu
                 cardId={cardId}
@@ -827,12 +804,12 @@ export function CardEditor({
               />
 
               {isWindowed && (
-                <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
+                <div className="flex items-center gap-1 pl-1">
                   {onMaximizeWindow && (
                     <button
                       type="button"
                       onClick={onMaximizeWindow}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
                       title="Maximizar Janela"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
@@ -842,7 +819,7 @@ export function CardEditor({
                     <button
                       type="button"
                       onClick={onCloseWindow}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5 transition"
                       title="Fechar Janela"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -853,77 +830,121 @@ export function CardEditor({
             </div>
           </div>
 
-          {/* CABEÇALHO DO CARD FORA DAS ABAS (PADRÃO VVD): Banner, Avatar e Título */}
-          {(cardCoverImage || cardIcon) && (
-            <div className="relative group w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 mb-4">
-              {cardCoverImage && (
-                <div className="relative h-40 sm:h-48 w-full overflow-hidden">
-                  <img
-                    src={cardCoverImage}
-                    alt="Capa do Card"
-                    className="h-full w-full object-cover object-center"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0f14] via-transparent to-black/30" />
-                  {!isLocked && (
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition duration-200">
-                      <button
-                        type="button"
-                        onClick={() => setBannerModalOpen(true)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/90 text-white text-xs font-semibold backdrop-blur-md border border-white/20 shadow-lg transition"
-                      >
-                        <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
-                        <span>Alterar Capa</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleContextUpdate({ coverImage: null })}
-                        className="p-1.5 rounded-xl bg-black/60 hover:bg-rose-950/80 text-rose-300 text-xs backdrop-blur-md border border-white/20 shadow-lg transition"
-                        title="Remover Capa"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {cardIcon && (
-                <div className={`px-4 flex items-end justify-between ${cardCoverImage ? "-mt-10 pb-3" : "pt-3 pb-3"}`}>
-                  <div className="relative group/avatar">
-                    <div className="relative h-20 w-20 rounded-2xl overflow-hidden border-4 border-[#0d0f14] bg-slate-900 shadow-2xl">
-                      <img src={cardIcon} alt="Avatar" className="h-full w-full object-cover" />
-                      {!isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => setAvatarModalOpen(true)}
-                          className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center text-[10px] font-bold text-white text-center p-1"
-                        >
-                          Alterar
-                        </button>
-                      )}
-                    </div>
-                  </div>
+          {/* Banner sutil opcional (apenas quando houver coverImage definido) */}
+          {cardCoverImage && (
+            <div className="relative group w-full h-32 sm:h-40 rounded-2xl overflow-hidden mb-5">
+              <img
+                src={cardCoverImage}
+                alt="Capa do Card"
+                className="h-full w-full object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0d0f14] via-transparent to-black/20" />
+              {!isLocked && (
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition duration-200">
+                  <button
+                    type="button"
+                    onClick={() => setBannerModalOpen(true)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/60 hover:bg-black/85 text-white text-[11px] font-semibold backdrop-blur-md transition"
+                  >
+                    <ImageIcon className="h-3 w-3 text-amber-400" />
+                    <span>Alterar Capa</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleContextUpdate({ coverImage: null })}
+                    className="p-1 rounded-lg bg-black/60 hover:bg-rose-950/80 text-rose-300 backdrop-blur-md transition"
+                    title="Remover Capa"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Título Principal do Card (sempre visível fora das abas) */}
-          <div className="mb-4">
-            <input
-              type="text"
-              value={title}
-              disabled={isLocked}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="Sem título..."
-              className={`w-full bg-transparent font-extrabold text-white placeholder-slate-600 focus:outline-none border-b border-transparent focus:border-slate-800 pb-1 transition ${
-                isWindowed ? "text-2xl" : "text-3xl"
-              }`}
-            />
+          {/* CABEÇALHO MINIMALISTA FORA DAS ABAS: Imagem à Esquerda + Título e Tag */}
+          <div className="flex items-center gap-5 mb-6">
+            {/* Imagem / Avatar à ESQUERDA */}
+            <div className="relative group/avatar shrink-0">
+              {cardIcon && !avatarLoadError ? (
+                <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-2xl overflow-hidden bg-white/[0.04] shadow-xl">
+                  <img
+                    src={cardIcon}
+                    alt={title || "Avatar"}
+                    onError={() => setAvatarLoadError(true)}
+                    className="h-full w-full object-cover"
+                  />
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => setAvatarModalOpen(true)}
+                      className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center text-[11px] font-bold text-white"
+                    >
+                      Alterar
+                    </button>
+                  )}
+                </div>
+              ) : (
+                !isLocked && (
+                  <button
+                    type="button"
+                    onClick={() => setAvatarModalOpen(true)}
+                    className="h-24 w-24 sm:h-28 sm:w-28 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] flex flex-col items-center justify-center gap-1.5 text-slate-500 hover:text-amber-300 transition"
+                    title="Adicionar imagem ao card"
+                  >
+                    <ImagePlus className="h-6 w-6 opacity-70" />
+                    <span className="text-[11px] font-medium">Imagem</span>
+                  </button>
+                )
+              )}
+            </div>
+
+            {/* Título + Tag à Direita da Imagem */}
+            <div className="flex-1 min-w-0 space-y-2">
+              <input
+                type="text"
+                value={title}
+                disabled={isLocked}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder="Sem título..."
+                className={`w-full bg-transparent font-extrabold text-white placeholder-slate-600 focus:outline-none transition ${
+                  isWindowed ? "text-2xl" : "text-3xl sm:text-4xl"
+                }`}
+              />
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Pill Minimalista de Tag */}
+                <div
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition"
+                  style={{
+                    backgroundColor: `${activeTagColor}18`,
+                    color: activeTagColor,
+                  }}
+                >
+                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: activeTagColor }} />
+                  <select
+                    value={currentTagId || (tags.find((t) => t.name === cardCategory)?.id || "")}
+                    onChange={(e) => handleTagChange(e.target.value)}
+                    disabled={isLocked}
+                    className="bg-transparent border-none text-xs font-semibold focus:outline-none cursor-pointer"
+                    style={{ color: activeTagColor }}
+                  >
+                    <option value="" className="bg-[#141721] text-slate-300">
+                      (Sem Tag)
+                    </option>
+                    {tags.map((t) => (
+                      <option key={t.id} value={t.id} className="bg-[#141721] text-slate-200">
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Barra de 2 Abas: Contexto | Anotações */}
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800 mb-5">
+          {/* Barra Minimalista de 2 Abas: Contexto | Anotações */}
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] mb-5">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -956,10 +977,10 @@ export function CardEditor({
               <button
                 type="button"
                 onClick={() => setIsEditMode(!isEditMode)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold transition border ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold transition ${
                   isEditMode
-                    ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                    : "bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800"
+                    ? "bg-amber-500/20 text-amber-300"
+                    : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]"
                 }`}
               >
                 {isEditMode ? (
@@ -980,7 +1001,7 @@ export function CardEditor({
               <button
                 type="button"
                 onClick={() => setIsMediaDrawerOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-200 transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 transition"
                 title="Adicionar ou visualizar imagens, vídeos e áudios"
               >
                 <ImagePlus className="h-3.5 w-3.5 text-sky-400" />

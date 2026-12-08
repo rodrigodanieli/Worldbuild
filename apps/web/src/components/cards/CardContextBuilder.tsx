@@ -36,6 +36,11 @@ import {
   Minimize2,
   MoveHorizontal,
   MoveVertical,
+  Type,
+  Hash,
+  List,
+  CheckSquare,
+  AlignLeft,
 } from "lucide-react";
 
 export interface CardContextBuilderProps {
@@ -113,6 +118,49 @@ export function CardContextBuilder({
   const [propValues, setPropValues] = useState<Record<string, any>>(properties);
   const [activeBanner, setActiveBanner] = useState<string | null>(coverImage || null);
   const [activeAvatar, setActiveAvatar] = useState<string | null>(icon || null);
+
+  // Popover minimalista estilo VVD para criação rápida de propriedades
+  const [quickPropOpen, setQuickPropOpen] = useState(false);
+  const [quickPropName, setQuickPropName] = useState("");
+  const quickPropRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (quickPropRef.current && !quickPropRef.current.contains(e.target as Node)) {
+        setQuickPropOpen(false);
+      }
+    }
+    if (quickPropOpen) {
+      document.addEventListener("mousedown", handleOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [quickPropOpen]);
+
+  const handleQuickCreateProperty = (type: FieldType, extra?: Partial<CardCustomField>) => {
+    const defaultLabels: Record<string, string> = {
+      text: "Texto",
+      number: "Número",
+      select_text: "Seleção",
+      date: "Data",
+      textbox: "Descrição",
+      checkbox: "Marcador",
+      image: "Imagem",
+      reference: "Referência",
+      select_reference: "Referência",
+    };
+    const label = quickPropName.trim() || extra?.label || defaultLabels[type] || "Propriedade";
+    const newField: CardCustomField = {
+      id: `fld_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      label,
+      type,
+      width: type === "textbox" || type === "image" ? "1/1" : "1/2",
+      rowSpan: 1,
+      ...extra,
+    };
+    handleSaveField(newField);
+    setQuickPropName("");
+    setQuickPropOpen(false);
+  };
 
   // Modais Internos
   const [isFieldModalOpen, setIsFieldModalOpen] = useState(false);
@@ -493,46 +541,30 @@ export function CardContextBuilder({
           </div>
         )}
 
-        {/* Dica de Reordenação e Redimensionamento (Apenas no Modo de Edição) */}
+        {/* Dica discreta (apenas no Modo de Edição) */}
         {isEditMode && fields.length > 0 && !isLocked && (
-          <div className="mb-3.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between animate-in fade-in">
+          <div className="mb-3 px-2 py-1.5 rounded-lg bg-amber-500/[0.06] text-[11px] text-amber-200/90 flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <MoveHorizontal className="h-3.5 w-3.5 text-amber-400" />
               <span>
-                Arraste <strong>⠿</strong> para reordenar, puxe a <strong>borda direita</strong> para redimensionar ou adicione campos ao final.
+                Arraste <strong>⠿</strong> para reordenar, puxe a borda direita para redimensionar ou adicione propriedades abaixo.
               </span>
             </span>
-            <span className="text-[10px] text-amber-400/80 font-mono font-bold">
-              {fields.length} campos
+            <span className="text-[10px] text-amber-400/80 font-mono">
+              {fields.length} {fields.length === 1 ? "campo" : "campos"}
             </span>
           </div>
         )}
 
-        {/* Grid de Campos Customizados */}
+        {/* Grid Minimalista de Propriedades */}
         {fields.length === 0 ? (
-          <div className="p-8 border-2 border-dashed border-slate-800 rounded-xl text-center">
-            <Layers className="h-8 w-8 text-slate-600 mx-auto mb-2" />
-            <p className="text-xs font-semibold text-slate-300">
-              Nenhum campo de contexto configurado para este card.
+          <div className="py-6 text-left">
+            <p className="text-xs text-slate-500 mb-3">
+              Nenhuma propriedade adicionada ainda.
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Adicione campos personalizados ou use o menu de três pontos (...) no topo para aplicar um template.
-            </p>
-            {!isLocked && (
-              <div className="mt-3 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsFieldModalOpen(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold text-xs transition"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>+ Adicionar Primeiro Campo</span>
-                </button>
-              </div>
-            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 [grid-auto-flow:dense]">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-x-4 gap-y-2 [grid-auto-flow:dense]">
             {fields.map((field, index) => {
               const val = propValues[field.id] ?? "";
               const colSpanClass =
@@ -553,10 +585,10 @@ export function CardContextBuilder({
 
               const minHeightClass =
                 field.rowSpan === 3
-                  ? "min-h-[250px]"
+                  ? "min-h-[220px]"
                   : field.rowSpan === 2
-                  ? "min-h-[150px]"
-                  : "min-h-[78px]";
+                  ? "min-h-[130px]"
+                  : "min-h-[58px]";
 
               const widthLabel =
                 field.width === "1/1"
@@ -583,14 +615,16 @@ export function CardContextBuilder({
                   }`}
                 >
                   <div
-                    className={`p-3 rounded-xl bg-slate-900/90 border transition-all duration-150 group/field relative h-full flex flex-col justify-between ${minHeightClass} ${
+                    className={`px-2.5 py-2 rounded-xl transition-all duration-150 group/field relative h-full flex flex-col justify-between ${minHeightClass} ${
                       isOver
-                        ? "border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-950/20"
-                        : "border-slate-800 hover:border-slate-700/80"
+                        ? "bg-amber-500/10 ring-1 ring-amber-400/60"
+                        : isEditMode
+                        ? "bg-white/[0.025] border border-dashed border-white/[0.1] hover:border-amber-400/40"
+                        : "bg-transparent hover:bg-white/[0.03]"
                     }`}
                   >
-                    {/* Linha Superior: Handle de Drag (só no modo de edição), Rótulo e Ações */}
-                    <div className="flex items-center justify-between gap-1.5 mb-1.5 shrink-0">
+                    {/* Linha Superior: Handle de Drag (só no modo de edição), Rótulo discreto e Ações */}
+                    <div className="flex items-center justify-between gap-1.5 mb-0.5 shrink-0">
                       <div className="flex items-center gap-1.5 truncate">
                         {/* Drag Handle (visível apenas no modo de edição) */}
                         {isEditMode && !isLocked && (
@@ -602,7 +636,7 @@ export function CardContextBuilder({
                           </div>
                         )}
 
-                        <span className="text-xs font-bold text-slate-200 truncate">
+                        <span className="text-[11px] font-medium text-slate-400 truncate">
                           {field.label}
                         </span>
 
@@ -673,8 +707,8 @@ export function CardContextBuilder({
                           value={val}
                           disabled={isLocked}
                           onChange={(e) => handlePropChange(field.id, e.target.value)}
-                          placeholder={field.placeholder || "Digite o texto..."}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition"
+                          placeholder={field.placeholder || "Vazio"}
+                          className="w-full py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition"
                         />
                       )}
 
@@ -685,13 +719,13 @@ export function CardContextBuilder({
                             value={val}
                             disabled={isLocked}
                             onChange={(e) => handlePropChange(field.id, e.target.value)}
-                            placeholder={field.placeholder || "Digite o texto..."}
-                            className={`w-full flex-1 px-3 py-2 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition leading-relaxed resize-y ${
+                            placeholder={field.placeholder || "Escreva aqui..."}
+                            className={`w-full flex-1 py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition leading-relaxed resize-y ${
                               field.rowSpan === 3
-                                ? "min-h-[190px]"
+                                ? "min-h-[170px]"
                                 : field.rowSpan === 2
-                                ? "min-h-[100px]"
-                                : "min-h-[56px]"
+                                ? "min-h-[90px]"
+                                : "min-h-[44px]"
                             }`}
                           />
                         </div>
@@ -705,7 +739,7 @@ export function CardContextBuilder({
                           disabled={isLocked}
                           onChange={(e) => handlePropChange(field.id, e.target.value)}
                           placeholder={field.placeholder || "0"}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition font-mono"
+                          className="w-full py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition font-mono"
                         />
                       )}
 
@@ -715,11 +749,11 @@ export function CardContextBuilder({
                           value={val}
                           disabled={isLocked}
                           onChange={(e) => handlePropChange(field.id, e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white focus:outline-none focus:border-amber-500 transition cursor-pointer"
+                          className="w-full py-1 px-1 bg-transparent hover:bg-white/[0.04] rounded-md text-sm text-slate-100 focus:outline-none transition cursor-pointer"
                         >
-                          <option value="">Selecione uma opção...</option>
+                          <option value="" className="bg-[#141721]">Selecione...</option>
                           {(field.options || []).map((opt, i) => (
-                            <option key={i} value={opt}>
+                            <option key={i} value={opt} className="bg-[#141721]">
                               {opt}
                             </option>
                           ))}
@@ -735,8 +769,8 @@ export function CardContextBuilder({
                             value={val}
                             disabled={isLocked}
                             onChange={(e) => handlePropChange(field.id, e.target.value)}
-                            placeholder="Selecione ou digite novo..."
-                            className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition"
+                            placeholder="Selecione ou digite..."
+                            className="w-full py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition"
                           />
                           <datalist id={`list-${field.id}`}>
                             {(field.options || []).map((opt, i) => (
@@ -752,11 +786,11 @@ export function CardContextBuilder({
                           value={val}
                           disabled={isLocked}
                           onChange={(e) => handlePropChange(field.id, e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white focus:outline-none focus:border-amber-500 transition font-mono cursor-pointer"
+                          className="w-full py-1 px-1 bg-transparent hover:bg-white/[0.04] rounded-md text-sm text-slate-100 focus:outline-none transition font-mono cursor-pointer"
                         >
-                          <option value="">Selecione um número...</option>
+                          <option value="" className="bg-[#141721]">Selecione...</option>
                           {(field.options || []).map((opt, i) => (
-                            <option key={i} value={opt}>
+                            <option key={i} value={opt} className="bg-[#141721]">
                               {opt}
                             </option>
                           ))}
@@ -769,19 +803,19 @@ export function CardContextBuilder({
                           value={val}
                           disabled={isLocked}
                           onChange={(e) => handlePropChange(field.id, e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white focus:outline-none focus:border-amber-500 transition cursor-pointer"
+                          className="w-full py-1 px-1 bg-transparent hover:bg-white/[0.04] rounded-md text-sm text-slate-100 focus:outline-none transition cursor-pointer"
                         >
-                          <option value="">Vincular a outro Card ou Wiki...</option>
-                          <optgroup label="Cards da Campanha">
+                          <option value="" className="bg-[#141721]">Vincular Card ou Wiki...</option>
+                          <optgroup label="Cards da Campanha" className="bg-[#141721]">
                             {allCards.map((c) => (
-                              <option key={c.id} value={`card:${c.id}`}>
+                              <option key={c.id} value={`card:${c.id}`} className="bg-[#141721]">
                                 🗃️ {c.title}
                               </option>
                             ))}
                           </optgroup>
-                          <optgroup label="Artigos da Wiki">
+                          <optgroup label="Artigos da Wiki" className="bg-[#141721]">
                             {allPages.map((p) => (
-                              <option key={p.id} value={`wiki:${p.id}`}>
+                              <option key={p.id} value={`wiki:${p.id}`} className="bg-[#141721]">
                                 📜 {p.title}
                               </option>
                             ))}
@@ -796,24 +830,23 @@ export function CardContextBuilder({
                             value={val}
                             disabled={isLocked}
                             onChange={(e) => handlePropChange(field.id, e.target.value)}
-                            className="flex-1 px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white focus:outline-none focus:border-amber-500 transition cursor-pointer"
+                            className="flex-1 py-1 px-1 bg-transparent hover:bg-white/[0.04] rounded-md text-sm text-slate-100 focus:outline-none transition cursor-pointer"
                           >
-                            <option value="">Selecione uma referência...</option>
+                            <option value="" className="bg-[#141721]">Selecionar referência...</option>
                             {allCards.map((c) => (
-                              <option key={c.id} value={`card:${c.id}`}>
+                              <option key={c.id} value={`card:${c.id}`} className="bg-[#141721]">
                                 🗃️ {c.title} ({c.category || "Card"})
                               </option>
                             ))}
                             {allPages.map((p) => (
-                              <option key={p.id} value={`wiki:${p.id}`}>
+                              <option key={p.id} value={`wiki:${p.id}`} className="bg-[#141721]">
                                 📜 {p.title}
                               </option>
                             ))}
                           </select>
                           {val && (
-                            <span className="text-[10px] text-amber-400 shrink-0 font-bold flex items-center gap-0.5">
+                            <span className="text-[10px] text-amber-400 shrink-0 font-semibold flex items-center gap-0.5">
                               <Link2 className="h-3 w-3" />
-                              <span>Vinculado</span>
                             </span>
                           )}
                         </div>
@@ -828,8 +861,8 @@ export function CardContextBuilder({
                               value={val}
                               disabled={isLocked}
                               onChange={(e) => handlePropChange(field.id, e.target.value)}
-                              placeholder="Ex: 1492 (Ano)"
-                              className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition font-mono"
+                              placeholder="Ex: 1492"
+                              className="w-full py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition font-mono"
                             />
                           ) : (
                             <input
@@ -837,7 +870,7 @@ export function CardContextBuilder({
                               value={val}
                               disabled={isLocked}
                               onChange={(e) => handlePropChange(field.id, e.target.value)}
-                              className="w-full px-3 py-1.5 rounded-lg bg-[#141724] border border-slate-700/80 text-xs text-white focus:outline-none focus:border-amber-500 transition font-mono"
+                              className="w-full py-1 bg-transparent border-b border-transparent focus:border-amber-500/60 text-sm text-slate-100 focus:outline-none transition font-mono"
                             />
                           )}
                         </div>
@@ -954,21 +987,147 @@ export function CardContextBuilder({
               );
             })}
 
-            {/* BOTÃO DE ADICIONAR NOVA PROPRIEDADE/CAMPO (VISÍVEL NO MODO DE EDIÇÃO) */}
-            {isEditMode && !isLocked && (
-              <div className="col-span-1 sm:col-span-6 sm:row-span-1 min-h-[76px]">
-                <button
-                  type="button"
-                  data-testid="add-field-btn"
-                  onClick={() => {
-                    setFieldToEdit(null);
-                    setIsFieldModalOpen(true);
-                  }}
-                  className="w-full min-h-[76px] h-full border-2 border-dashed border-slate-800 hover:border-amber-400/80 bg-slate-900/40 hover:bg-amber-500/5 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-slate-400 hover:text-amber-300 transition group p-4"
-                >
-                  <Plus className="h-4 w-4 text-amber-400 group-hover:scale-110 transition" />
-                  <span>+ Adicionar Propriedade</span>
-                </button>
+          </div>
+        )}
+
+        {/* BOTÃO MINIMALISTA + POPOVER INLINE ESTILO VVD: + Adicionar Propriedade */}
+        {!isLocked && (isEditMode || fields.length === 0) && (
+          <div className="relative mt-3" ref={quickPropRef}>
+            <button
+              type="button"
+              data-testid="add-field-btn"
+              onClick={() => setQuickPropOpen(!quickPropOpen)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] text-xs font-semibold text-slate-200 transition"
+            >
+              <Plus className="h-3.5 w-3.5 text-slate-300" />
+              <span>Adicionar Propriedade</span>
+            </button>
+
+            {quickPropOpen && (
+              <div className="absolute left-0 mt-2 w-[360px] sm:w-[420px] rounded-2xl bg-[#161922]/95 border border-white/[0.08] shadow-2xl backdrop-blur-xl p-3 z-40 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-white/[0.07]">
+                  <AlignLeft className="h-4 w-4 text-slate-400 shrink-0" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={quickPropName}
+                    onChange={(e) => setQuickPropName(e.target.value)}
+                    placeholder="Nome da propriedade"
+                    className="w-full bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1.5 mb-1.5">
+                  Tipo
+                </div>
+                <div className="grid grid-cols-2 gap-1 mb-3">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("text")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <Type className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Texto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("number")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <Hash className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Número</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("select_text", { options: ["Opção 1", "Opção 2"] })}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <List className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Selecionar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("date", { dateFormat: "year" })}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Data</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("textbox")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <AlignLeft className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Texto Longo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("checkbox")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <CheckSquare className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Checkbox</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("image")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Imagem</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickCreateProperty("select_reference")}
+                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Todos os cards</span>
+                  </button>
+                </div>
+
+                {tags.length > 0 && (
+                  <>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1.5 mb-1.5">
+                      Referências
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 max-h-36 overflow-y-auto mb-2">
+                      {tags.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() =>
+                            handleQuickCreateProperty("select_reference", {
+                              label: quickPropName.trim() || t.name,
+                            })
+                          }
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-white/[0.07] transition text-left truncate"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
+                            style={{ backgroundColor: t.color }}
+                          />
+                          <span className="truncate">{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <div className="pt-2 border-t border-white/[0.07] flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickPropOpen(false);
+                      setFieldToEdit(null);
+                      setIsFieldModalOpen(true);
+                    }}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold px-1.5 py-0.5"
+                  >
+                    Configuração avançada (largura, opções, timeline)...
+                  </button>
+                </div>
               </div>
             )}
           </div>
