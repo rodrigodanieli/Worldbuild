@@ -17,7 +17,8 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
-  FolderKanban
+  FolderKanban,
+  LayoutTemplate,
 } from "lucide-react";
 
 export interface ProjectHeaderProps {
@@ -83,7 +84,8 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
   const isBoardActive = projectId
     ? pathname.includes(`/project/${projectId}/board`) || pathname.includes(`/project/${projectId}/whiteboard`)
     : false;
-  const isBuilderActive = isCardsActive || isMapsActive || isTimelineActive || isBoardActive;
+  const isTemplatesActive = projectId ? pathname.includes(`/project/${projectId}/templates`) : false;
+  const isBuilderActive = isCardsActive || isMapsActive || isTimelineActive || isBoardActive || isTemplatesActive;
 
   const userInitials = user.name
     ? user.name
@@ -189,6 +191,19 @@ export function ProjectHeader({ projectId, projectName, user }: ProjectHeaderPro
                 >
                   <LayoutDashboard className="h-3 w-3 text-purple-400" />
                   <span className="hidden md:inline">Board</span>
+                </Link>
+
+                <Link
+                  href={`/project/${projectId}/templates`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                    isTemplatesActive
+                      ? "bg-sky-500/25 text-white font-bold"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                  }`}
+                  title="Templates de Cards e Vínculo com Tags"
+                >
+                  <LayoutTemplate className="h-3 w-3 text-rose-400" />
+                  <span className="hidden md:inline">Templates</span>
                 </Link>
 
                 <Link

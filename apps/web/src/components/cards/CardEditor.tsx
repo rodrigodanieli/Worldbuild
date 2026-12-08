@@ -43,6 +43,9 @@ import {
   GripHorizontal,
   Sliders,
   Check,
+  FileText,
+  Image as ImageIcon,
+  Trash2,
 } from "lucide-react";
 
 export type SaveStatus = "saved" | "saving" | "error" | "unsaved";
@@ -126,6 +129,7 @@ export function CardEditor({
   const [cardIcon, setCardIcon] = useState<string | null>(icon || null);
 
   // Estados de Controle do Menu (...) e Modo de Edição
+  const [activeTab, setActiveTab] = useState<"context" | "notes">("context");
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [bannerModalOpen, setBannerModalOpen] = useState<boolean>(false);
   const [avatarModalOpen, setAvatarModalOpen] = useState<boolean>(false);
@@ -849,56 +853,62 @@ export function CardEditor({
             </div>
           </div>
 
-          {/* Contexto Superior com Banner, Avatar, Formulário em Linhas/Colunas e Gestão de Templates de Tag */}
-          <CardContextBuilder
-            cardId={cardId}
-            projectId={projectId}
-            coverImage={cardCoverImage}
-            icon={cardIcon}
-            customFields={cardCustomFields}
-            properties={cardProperties}
-            currentTagId={currentTagId}
-            currentTagName={cardCategory}
-            tagColor={activeTagColor}
-            tags={tags}
-            allPages={allPages}
-            allCards={allCards}
-            isLocked={isLocked}
-            isEditMode={isEditMode}
-            onToggleEditMode={() => setIsEditMode(!isEditMode)}
-            bannerModalOpen={bannerModalOpen}
-            avatarModalOpen={avatarModalOpen}
-            saveTemplateModalOpen={saveTemplateModalOpen}
-            applyTemplateModalOpen={applyTemplateModalOpen}
-            onCloseBannerModal={() => setBannerModalOpen(false)}
-            onCloseAvatarModal={() => setAvatarModalOpen(false)}
-            onCloseSaveTemplateModal={() => setSaveTemplateModalOpen(false)}
-            onCloseApplyTemplateModal={() => setApplyTemplateModalOpen(false)}
-            onUpdate={handleContextUpdate}
-            onSaveAsTagTemplate={handleSaveAsTagTemplate}
-            onTagsUpdated={onTagsUpdated}
-          />
+          {/* CABEÇALHO DO CARD FORA DAS ABAS (PADRÃO VVD): Banner, Avatar e Título */}
+          {(cardCoverImage || cardIcon) && (
+            <div className="relative group w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 mb-4">
+              {cardCoverImage && (
+                <div className="relative h-40 sm:h-48 w-full overflow-hidden">
+                  <img
+                    src={cardCoverImage}
+                    alt="Capa do Card"
+                    className="h-full w-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0f14] via-transparent to-black/30" />
+                  {!isLocked && (
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition duration-200">
+                      <button
+                        type="button"
+                        onClick={() => setBannerModalOpen(true)}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/90 text-white text-xs font-semibold backdrop-blur-md border border-white/20 shadow-lg transition"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
+                        <span>Alterar Capa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleContextUpdate({ coverImage: null })}
+                        className="p-1.5 rounded-xl bg-black/60 hover:bg-rose-950/80 text-rose-300 text-xs backdrop-blur-md border border-white/20 shadow-lg transition"
+                        title="Remover Capa"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
-          {/* Barra de Mídias e Opções de Texto do Markdown */}
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Conteúdo & Anotações
-              </span>
+              {cardIcon && (
+                <div className={`px-4 flex items-end justify-between ${cardCoverImage ? "-mt-10 pb-3" : "pt-3 pb-3"}`}>
+                  <div className="relative group/avatar">
+                    <div className="relative h-20 w-20 rounded-2xl overflow-hidden border-4 border-[#0d0f14] bg-slate-900 shadow-2xl">
+                      <img src={cardIcon} alt="Avatar" className="h-full w-full object-cover" />
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarModalOpen(true)}
+                          className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center text-[10px] font-bold text-white text-center p-1"
+                        >
+                          Alterar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setIsMediaDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-200 transition"
-              title="Adicionar ou visualizar imagens, vídeos e áudios"
-            >
-              <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
-              <span>Anexar Mídia</span>
-            </button>
-          </div>
-
-          {/* Título Estilo Notion do Card */}
+          {/* Título Principal do Card (sempre visível fora das abas) */}
           <div className="mb-4">
             <input
               type="text"
@@ -906,16 +916,118 @@ export function CardEditor({
               disabled={isLocked}
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="Sem título..."
-              className={`w-full bg-transparent font-extrabold text-white placeholder-slate-600 focus:outline-none border-b border-transparent focus:border-slate-800 pb-1.5 transition ${
+              className={`w-full bg-transparent font-extrabold text-white placeholder-slate-600 focus:outline-none border-b border-transparent focus:border-slate-800 pb-1 transition ${
                 isWindowed ? "text-2xl" : "text-3xl"
               }`}
             />
           </div>
 
-          {/* Editor TipTap */}
-          <div>
-            <EditorContent editor={editor} />
+          {/* Barra de 2 Abas: Contexto | Anotações */}
+          <div className="flex items-center justify-between gap-3 border-b border-slate-800 mb-5">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("context")}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition -mb-px ${
+                  activeTab === "context"
+                    ? "border-amber-400 text-amber-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                <span>Contexto</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("notes")}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition -mb-px ${
+                  activeTab === "notes"
+                    ? "border-sky-400 text-sky-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Anotações</span>
+              </button>
+            </div>
+
+            {activeTab === "context" && !isLocked && (
+              <button
+                type="button"
+                onClick={() => setIsEditMode(!isEditMode)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold transition border ${
+                  isEditMode
+                    ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                    : "bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800"
+                }`}
+              >
+                {isEditMode ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Concluir Edição</span>
+                  </>
+                ) : (
+                  <>
+                    <Sliders className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Editar Campos</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {activeTab === "notes" && (
+              <button
+                type="button"
+                onClick={() => setIsMediaDrawerOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-200 transition"
+                title="Adicionar ou visualizar imagens, vídeos e áudios"
+              >
+                <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
+                <span>Anexar Mídia</span>
+              </button>
+            )}
           </div>
+
+          {/* ABA 1: CONTEXTO (TODA A PÁGINA É O CAMPO DE CONTEXTO) */}
+          <div className={activeTab === "context" ? "block" : "hidden"}>
+            <CardContextBuilder
+              cardId={cardId}
+              projectId={projectId}
+              coverImage={cardCoverImage}
+              icon={cardIcon}
+              customFields={cardCustomFields}
+              properties={cardProperties}
+              currentTagId={currentTagId}
+              currentTagName={cardCategory}
+              tagColor={activeTagColor}
+              tags={tags}
+              allPages={allPages}
+              allCards={allCards}
+              isLocked={isLocked}
+              isEditMode={isEditMode}
+              hideMediaHeader={true}
+              onToggleEditMode={() => setIsEditMode(!isEditMode)}
+              bannerModalOpen={bannerModalOpen}
+              avatarModalOpen={avatarModalOpen}
+              saveTemplateModalOpen={saveTemplateModalOpen}
+              applyTemplateModalOpen={applyTemplateModalOpen}
+              onCloseBannerModal={() => setBannerModalOpen(false)}
+              onCloseAvatarModal={() => setAvatarModalOpen(false)}
+              onCloseSaveTemplateModal={() => setSaveTemplateModalOpen(false)}
+              onCloseApplyTemplateModal={() => setApplyTemplateModalOpen(false)}
+              onUpdate={handleContextUpdate}
+              onSaveAsTagTemplate={handleSaveAsTagTemplate}
+              onTagsUpdated={onTagsUpdated}
+            />
+          </div>
+
+          {/* ABA 2: ANOTAÇÕES (EDITOR TIPTAP COMPLETO) */}
+          {activeTab === "notes" && (
+            <div className="min-h-[460px]">
+              <EditorContent editor={editor} />
+            </div>
+          )}
         </div>
       </div>
     </div>

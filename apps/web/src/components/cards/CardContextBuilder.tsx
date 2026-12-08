@@ -58,6 +58,7 @@ export interface CardContextBuilderProps {
   avatarModalOpen?: boolean;
   saveTemplateModalOpen?: boolean;
   applyTemplateModalOpen?: boolean;
+  hideMediaHeader?: boolean;
   onCloseBannerModal?: () => void;
   onCloseAvatarModal?: () => void;
   onCloseSaveTemplateModal?: () => void;
@@ -99,6 +100,7 @@ export function CardContextBuilder({
   avatarModalOpen = false,
   saveTemplateModalOpen = false,
   applyTemplateModalOpen = false,
+  hideMediaHeader = false,
   onCloseBannerModal,
   onCloseAvatarModal,
   onCloseSaveTemplateModal,
@@ -418,120 +420,78 @@ export function CardContextBuilder({
   };
 
   return (
-    <div className="w-full mb-6">
-      {/* 1. NOTION-STYLE BANNER (CAPA DO CARD) */}
-      <div className="relative group w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 transition">
-        {activeBanner ? (
-          <div className="relative h-44 sm:h-52 w-full overflow-hidden">
-            <img
-              src={activeBanner}
-              alt="Capa do Card"
-              className="h-full w-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0d0f14] via-transparent to-black/30" />
+    <div className="w-full">
+      {/* 1. NOTION-STYLE BANNER & AVATAR (opcionalmente oculto se renderizado fora das abas) */}
+      {!hideMediaHeader && (activeBanner || activeAvatar) && (
+        <div className="relative group w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 transition mb-5">
+          {activeBanner ? (
+            <div className="relative h-44 sm:h-52 w-full overflow-hidden">
+              <img
+                src={activeBanner}
+                alt="Capa do Card"
+                className="h-full w-full object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0d0f14] via-transparent to-black/30" />
 
-            {/* Ações da Capa no Hover */}
-            {!isLocked && (
-              <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition duration-200">
-                <button
-                  type="button"
-                  onClick={() => setInternalBannerOpen(true)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/90 text-white text-xs font-semibold backdrop-blur-md border border-white/20 shadow-lg transition"
-                >
-                  <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Alterar Capa</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveBanner(null);
-                    onUpdate({ coverImage: null });
-                  }}
-                  className="p-1.5 rounded-xl bg-black/60 hover:bg-rose-950/80 text-rose-300 text-xs backdrop-blur-md border border-white/20 shadow-lg transition"
-                  title="Remover Capa"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-        ) : null}
-
-        {/* 2. AVATAR / ÍCONE DO CARD (Sobrepondo a Capa no Estilo Notion) */}
-        {activeAvatar ? (
-          <div className={`px-4 flex items-end justify-between ${activeBanner ? "-mt-10" : "pt-3 pb-2"}`}>
-            <div className="relative group/avatar">
-              <div className="relative h-20 w-20 rounded-2xl overflow-hidden border-4 border-[#0d0f14] bg-slate-900 shadow-2xl">
-                <img
-                  src={activeAvatar}
-                  alt="Avatar"
-                  className="h-full w-full object-cover"
-                />
-                {!isLocked && (
+              {!isLocked && (
+                <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition duration-200">
                   <button
                     type="button"
-                    onClick={() => setInternalAvatarOpen(true)}
-                    className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center text-[10px] font-bold text-white text-center p-1"
+                    onClick={() => setInternalBannerOpen(true)}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/90 text-white text-xs font-semibold backdrop-blur-md border border-white/20 shadow-lg transition"
                   >
-                    Alterar
+                    <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Alterar Capa</span>
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveBanner(null);
+                      onUpdate({ coverImage: null });
+                    }}
+                    className="p-1.5 rounded-xl bg-black/60 hover:bg-rose-950/80 text-rose-300 text-xs backdrop-blur-md border border-white/20 shadow-lg transition"
+                    title="Remover Capa"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {activeAvatar ? (
+            <div className={`px-4 flex items-end justify-between ${activeBanner ? "-mt-10 pb-3" : "pt-3 pb-3"}`}>
+              <div className="relative group/avatar">
+                <div className="relative h-20 w-20 rounded-2xl overflow-hidden border-4 border-[#0d0f14] bg-slate-900 shadow-2xl">
+                  <img
+                    src={activeAvatar}
+                    alt="Avatar"
+                    className="h-full w-full object-cover"
+                  />
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => setInternalAvatarOpen(true)}
+                      className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center text-[10px] font-bold text-white text-center p-1"
+                    >
+                      Alterar
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ) : null}
-      </div>
-
-      {/* 3. CONTEXTO & FORMULÁRIO EM LINHAS E COLUNAS */}
-      <div className="mt-4 p-4 rounded-2xl bg-[#121521] border border-slate-800/90 shadow-md">
-        {/* Cabeçalho Limpo do Contexto */}
-        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-amber-400" />
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Campos de Contexto
-            </h4>
-            <span
-              className="text-[10px] px-2 py-0.5 rounded-full font-bold border"
-              style={{
-                backgroundColor: `${tagColor}15`,
-                borderColor: `${tagColor}40`,
-                color: tagColor,
-              }}
-            >
-              Tag: {currentTagName}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Feedback de template salvo */}
-            {templateSavedFeedback && (
-              <span className="text-xs font-bold text-emerald-400 flex items-center gap-1 animate-in fade-in">
-                <BookmarkCheck className="h-3.5 w-3.5" />
-                <span>Modelo Salvo com Sucesso!</span>
-              </span>
-            )}
-
-            {/* Indicador de Modo de Edição Ativo */}
-            {isEditMode ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] px-2.5 py-1 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                  <Sliders className="h-3 w-3" />
-                  <span>Modo Edição Ativo</span>
-                </span>
-                {onToggleEditMode && (
-                  <button
-                    type="button"
-                    onClick={onToggleEditMode}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
-                  >
-                    Concluir
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </div>
+          ) : null}
         </div>
+      )}
+
+      {/* 3. PÁGINA INTEIRA DE CONTEXTO (SEM CARD INTERNO, PADRÃO VVD) */}
+      <div className="w-full">
+        {templateSavedFeedback && (
+          <div className="mb-3 text-xs font-bold text-emerald-400 flex items-center gap-1 animate-in fade-in">
+            <BookmarkCheck className="h-3.5 w-3.5" />
+            <span>Modelo Salvo com Sucesso!</span>
+          </div>
+        )}
 
         {/* Dica de Reordenação e Redimensionamento (Apenas no Modo de Edição) */}
         {isEditMode && fields.length > 0 && !isLocked && (
@@ -994,8 +954,8 @@ export function CardContextBuilder({
               );
             })}
 
-            {/* BOTÃO DE ADICIONAR NOVO CAMPO NO FINAL DA LISTA DE CAMPOS */}
-            {!isLocked && (
+            {/* BOTÃO DE ADICIONAR NOVA PROPRIEDADE/CAMPO (VISÍVEL NO MODO DE EDIÇÃO) */}
+            {isEditMode && !isLocked && (
               <div className="col-span-1 sm:col-span-6 sm:row-span-1 min-h-[76px]">
                 <button
                   type="button"
@@ -1007,7 +967,7 @@ export function CardContextBuilder({
                   className="w-full min-h-[76px] h-full border-2 border-dashed border-slate-800 hover:border-amber-400/80 bg-slate-900/40 hover:bg-amber-500/5 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-slate-400 hover:text-amber-300 transition group p-4"
                 >
                   <Plus className="h-4 w-4 text-amber-400 group-hover:scale-110 transition" />
-                  <span>+ Adicionar Campo</span>
+                  <span>+ Adicionar Propriedade</span>
                 </button>
               </div>
             )}

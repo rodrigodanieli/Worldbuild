@@ -74,7 +74,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     }
 
     const body = await request.json();
-    const { name, fields, defaultBanner, defaultAvatar } = body;
+    const { name, fields, defaultBanner, defaultAvatar, targetTagId } = body;
 
     const data: Record<string, any> = {};
     if (typeof name === "string" && name.trim()) data.name = name.trim();
@@ -83,6 +83,14 @@ export async function PUT(request: Request, { params }: RouteParams) {
     }
     if (defaultBanner !== undefined) data.defaultBanner = defaultBanner;
     if (defaultAvatar !== undefined) data.defaultAvatar = defaultAvatar;
+
+    if (typeof targetTagId === "string" && targetTagId && targetTagId !== template.tagId) {
+      const targetTag = await prisma.cardTag.findUnique({ where: { id: targetTagId } });
+      if (!targetTag || targetTag.worldId !== template.tag.worldId) {
+        return NextResponse.json({ error: "Tag de destino inválida neste projeto" }, { status: 400 });
+      }
+      data.tagId = targetTagId;
+    }
 
     const updated = await prisma.cardTagTemplate.update({
       where: { id: templateId },
